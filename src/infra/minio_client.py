@@ -1,5 +1,6 @@
 import io
 
+import urllib3
 from minio import  Minio
 
 from src.core.config import get_settings
@@ -9,12 +10,19 @@ from loguru import logger
 # 获取配置
 settings = get_settings()
 
+# 本地开发不启用 MinIO 时快速失败，避免启动时长时间重试阻塞
+_http_client = urllib3.PoolManager(
+    timeout=urllib3.Timeout(connect=2.0, read=30.0),
+    retries=urllib3.Retry(total=0),
+)
+
 # 创建 MinIO 客户端
 _minio_client = Minio(
     settings.MINIO_ENDPOINT,
     access_key=settings.MINIO_ACCESS_KEY,
     secret_key=settings.MINIO_SECRET_KEY,
     secure=settings.MINIO_SECURE,
+    http_client=_http_client,
 )
 
 # 暴露 MinIO 客户端实例
