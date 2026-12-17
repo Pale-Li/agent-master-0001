@@ -47,6 +47,21 @@
 ## 提交与 PR 规范
 
 提交为单行中文摘要（如 "知识库文件上传完成"、"rbac 模块基础功能完成"）。分支命名 `Feat_xxx`；PR 流程：Fork → 功能分支 → 提交 → 创建 PR。
+（注：走下方「产物审核、提交与推送工作流」时，commit message 以用户指定为准，分支与 PR 要求也按该工作流执行，优先于本条约定。）
+
+## 产物审核、提交与推送工作流（项目级公共约定）
+
+本项目以后生成的**所有产物**（代码、文档、设计、配置等）在交付前都必须执行以下三步流程，除非用户明确豁免。任务完成后自动执行本流程，或由用户给出命令 `rongchuang-review-commit-push` 立即执行。
+
+- **触发命令**：`/rongchuang-review-commit-push`（直接给出 `rongchuang-review-commit-push` 即可执行；可在命令后附带 commit message，例如 `/rongchuang-review-commit-push 完成 RBAC 权限校验`）。命令定义文件：`.claude/commands/rongchuang-review-commit-push.md`。
+- **第一步：双智能体并行审核**（用 Agent 工具**并行**启动两个子智能体，二者相互独立，不得共享结论）：
+  1. **AI-Review-Agent**（`.claude/agents/ai-review-agent.md`）——任务提示：「你帮我审查一遍」。以独立审查者视角全面审查本次产物（正确性、完整性、与需求及已有代码/文档的一致性、安全与风险、可维护性），输出：审查结论（通过 / 需修改）+ 按严重程度排序的问题清单（含位置与修改建议）。
+  2. **My-Review-Agent**（`.claude/agents/my-review-agent.md`）——任务提示：「我自己审查一遍」。站在用户/需求方的立场独立审查本次产物（是否满足原始需求与预期、是否符合项目约定、有无遗漏或多余改动、验收标准是否可执行），输出：审查结论（通过 / 需修改）+ 问题清单。
+  - 汇总两份审查结果：存在阻塞性问题时先修复，再重新并行送审，直到两个子智能体均给出"通过"；若出现只能由用户决策的问题，先向用户确认。
+  - 必须把两位审查者的结论与问题清单汇报给用户。
+- **第二步：本地 git 提交**：审查通过后，将本次所有产物提交到本地 git 仓库（`git commit`）。仅按路径添加本次产物：`git add <本次产物文件...>`，**禁止** `git add -A` / `git add .`，避免误纳入无关文件；走本工作流时直接在当前分支提交并推送，无需另建 `Feat_xxx` 分支或创建 PR（除非用户另有要求）。**commit message 必须由用户指定**：调用命令时已附带则直接使用；未附带则先询问用户，不得自行拟定或改写。
+- **第三步：推送到远程 GitHub 仓库**：本地提交完成后**必须**推送。远程名 `github`，地址 `https://github.com/Pale-Li/agent-master-0001.git`；推送当前分支（通常为 `master`，若当前在其他分支则推送当前分支并向用户说明）；推送后核对远程 ref 与本地 HEAD 一致。
+- **安全要求**：提交前检查 `git status` 与暂存区内容（必要时用 `git status --ignored` 核对），确认不含 `.env`、`app/.env.local`、`chenguang.db` 等 `.gitignore` 已忽略的敏感/本地文件及 `logs/`；已被忽略的文件不得强制加入。若直连 github.com 不通，使用本机可用的代理（通过 `https_proxy`/`http_proxy` 环境变量或 `git -c http.proxy=...` 设置，代理地址以本机实际配置为准，例如 `http://127.0.0.1:7897`）。
 
 ## 环境与配置
 
