@@ -16,13 +16,18 @@ echo.
 
 REM ==================== 1. Python 环境 ====================
 echo [1/5] 检查 Python 环境 ...
-REM 优先用 py 启动器（可避开 Microsoft Store 的 python 占位程序），并实际执行验证是否可用
 set "SYS_PY="
-py -3 --version >nul 2>&1
-if not errorlevel 1 set "SYS_PY=py -3"
-if not defined SYS_PY (
-    python --version >nul 2>&1
+where python >nul 2>&1
+if not errorlevel 1 (
+    python -c "import sys" >nul 2>&1
     if not errorlevel 1 set "SYS_PY=python"
+)
+if not defined SYS_PY (
+    where py >nul 2>&1
+    if not errorlevel 1 (
+        py -3 -c "import sys" >nul 2>&1
+        if not errorlevel 1 set "SYS_PY=py -3"
+    )
 )
 
 if not defined SYS_PY (
@@ -34,7 +39,8 @@ if not defined SYS_PY (
     exit /b 1
 )
 
-REM 不仅要判断文件存在，还要实际运行验证虚拟环境可用（复制自其他机器或 Python 被卸载时会失效）
+REM 仅检查文件存在不够：虚拟环境从其他电脑拷贝过来，或基础 Python 被卸载/移动时，
+REM python.exe 仍在但无法运行，必须实际执行一次来判断是否需要重建
 set "VENV_OK=0"
 if exist "%PY%" (
     "%PY%" -c "import sys" >nul 2>&1
@@ -42,12 +48,12 @@ if exist "%PY%" (
 )
 
 if "!VENV_OK!"=="0" (
-    if exist ".venv" (
-        echo       检测到虚拟环境不可用（可能来自其他机器或已损坏），正在重建 ...
-        rmdir /s /q ".venv"
-        if exist ".venv" (
+    if exist "%ROOT%\.venv" (
+        echo       虚拟环境已损坏或来自其他电脑，正在重建 .venv ...
+        rmdir /s /q "%ROOT%\.venv"
+        if exist "%ROOT%\.venv" (
             echo.
-            echo [错误] 无法删除旧的虚拟环境 .venv，请关闭占用它的程序后重试。
+            echo [错误] 无法删除旧的 .venv，请先关闭占用它的程序后重试。
             pause
             exit /b 1
         )
@@ -61,6 +67,13 @@ if "!VENV_OK!"=="0" (
         pause
         exit /b 1
     )
+    "%PY%" -c "import sys" >nul 2>&1
+    if errorlevel 1 (
+        echo.
+        echo [错误] 虚拟环境创建后仍无法运行，请检查 Python 安装是否完整。
+        pause
+        exit /b 1
+    )
     echo       虚拟环境创建完成
 ) else (
     echo       虚拟环境已就绪
@@ -68,7 +81,7 @@ if "!VENV_OK!"=="0" (
 
 REM ==================== 2. 后端依赖 ====================
 echo [2/5] 检查后端依赖 ...
-"%PY%" -c "import fastapi, uvicorn, aiosqlite, fakeredis, alembic, sqlalchemy" >nul 2>&1
+"%PY%" -c "import fastapi, uvicorn, aiosqlite, fakeredis, alembic, sqlalchemy, minio" >nul 2>&1
 if errorlevel 1 (
     echo       正在安装后端依赖，首次运行可能需要几分钟 ...
     "%PY%" -m pip install -r requirements.txt
