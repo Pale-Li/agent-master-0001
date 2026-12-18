@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>对话日志 - 辰光 Agent</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+  <script src="assets/js/app.js" defer></script>
+</head>
+<body class="app-page" data-page="conversations" >
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div class="app-shell">
+    
+  <aside class="sidebar">
+    <a class="brand" href="index.html" aria-label="辰光 Agent 工作台">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#1565d8"/><path d="M8 25a12 12 0 0 1 24 0" fill="none" stroke="#bfe8ff" stroke-width="2.2" stroke-linecap="round"/><path d="M12.5 25a7.5 7.5 0 0 1 15 0" fill="none" stroke="#7fd8ff" stroke-width="2.2" stroke-linecap="round"/><circle cx="20" cy="25" r="2.4" fill="#ffffff"/></svg>
+      <span class="brand-copy"><span class="brand-name">辰光 Agent</span><span class="brand-sub">企业智能调度台</span></span>
+    </a>
+    <nav class="nav-scroll" aria-label="主导航">
+      <div class="nav-group" data-group="platform">
+        <button class="nav-group-head" type="button" data-action="toggle-group" aria-expanded="true"><span>平台功能</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="nav-group-body"><a class="nav-link" href="index.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><span>工作台</span></a><a class="nav-link" href="agents.html" data-menu-perm="agent:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6"/><circle cx="12" cy="3" r="1"/></svg><span>Agent管理</span></a><div class="nav-parent"><a class="nav-link" href="models.html" data-menu-perm="model:list provider:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg><span>模型管理</span></a><div class="nav-sub"><a class="nav-sub-link" href="models.html">模型列表</a><a class="nav-sub-link" href="providers.html">供应商管理</a></div></div><a class="nav-link" href="prompts.html" data-menu-perm="prompt:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Prompt管理</span></a><a class="nav-link" href="knowledge.html" data-menu-perm="knowledge:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16M8 8h8M8 12h5"/></svg><span>知识库</span></a><a class="nav-link" href="tools.html" data-menu-perm="tool:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/></svg><span>工具管理</span></a><a class="nav-link active" href="conversations.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2.2-3.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10h7M8.5 13.5h4"/></svg><span>对话日志</span></a><a class="nav-link" href="analytics.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg><span>数据统计</span></a></div>
+      </div>
+      <div class="nav-group" data-group="system">
+        <button class="nav-group-head" type="button" data-action="toggle-group" aria-expanded="true"><span>系统管理</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="nav-group-body"><a class="nav-link" href="system-users.html" data-menu-perm="user:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 6"/></svg><span>用户管理</span></a><a class="nav-link" href="system-roles.html" data-menu-perm="role:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>角色管理</span></a><a class="nav-link" href="system-permissions.html" data-menu-perm="permission:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></svg><span>权限管理</span></a><a class="nav-link" href="system-api-keys.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></svg><span>API密钥</span></a><a class="nav-link" href="system-audit.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 11h6M9 15h4"/></svg><span>审计日志</span></a><a class="nav-link" href="system-alerts.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span>告警规则</span></a><a class="nav-link" href="system-settings.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h7M15 18h5"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></svg><span>系统配置</span></a></div>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <a class="user-card" href="profile.html">
+        <span class="avatar">管</span>
+        <span class="user-meta"><strong id="side-user-name">管理员</strong><small id="side-user-mail">admin@example.com</small></span>
+        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+      <div class="foot-actions">
+        <a class="foot-link" href="profile.html"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>修改密码</span></a>
+        <a class="foot-link" href="login.html" data-action="logout"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M14 8l4 4-4 4M18 12H9"/></svg><span>退出登录</span></a>
+      </div>
+    </div>
+  </aside>
+    <div class="main">
+      
+    <header class="topbar">
+      <div class="crumb" aria-label="面包屑"><a href="index.html">首页</a><span class="crumb-sep">/</span><span class="crumb-current">对话日志</span></div>
+      <div class="topbar-actions">
+        <label class="top-search"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" placeholder="搜索 Agent、模型、Prompt" data-search-all aria-label="全局搜索"><kbd>/</kbd></label>
+        <span class="status-pill"><i></i>系统运行正常</span>
+        <button class="role-chip" type="button" data-action="toggle-role" aria-pressed="false" title="切换演示视角"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="role-chip-label">管理员视角</span></button>
+        <a class="icon-btn" href="system-alerts.html" aria-label="查看告警"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="dot"></span></a>
+        <a class="avatar-link" href="profile.html" aria-label="个人中心"><span class="avatar">管</span></a>
+      </div>
+    </header>
+      <main class="content" id="main-content">
+        <div class="page-head"><div><h1 class="page-title">对话日志</h1><p class="page-sub">查看平台内 Agent 的会话记录与执行详情，辅助问题排查与效果评估。</p></div><div class="page-actions"><button type="button" class="btn btn-ghost" data-toast="日志导出任务已创建（原型演示）"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg><span>导出日志</span></button></div></div>
+<div class="panel" data-table-scope>
+  <div class="panel-head"><div><h3 class="panel-title">最近会话</h3><p class="panel-sub">今日共 1,284 条会话，展示最近 8 条</p></div><div class="panel-tools"><span class="chip chip--teal">已完成 6 条</span><span class="chip chip--amber">异常 2 条</span></div></div>
+  <div class="panel-body mb-14">
+    <div class="toolbar">
+      <div class="toolbar-left"><label class="search-field"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" placeholder="搜索会话 ID、用户或 Agent" data-search-table aria-label="搜索会话"></label>
+        <div class="segmented" data-filter-bar><button class="is-active" type="button" data-status-filter="all">全部</button><button type="button" data-status-filter="completed">已完成</button><button type="button" data-status-filter="ongoing">进行中</button><button type="button" data-status-filter="timeout">超时</button></div>
+      </div>
+      <div class="toolbar-right"><button class="btn btn-ghost btn-sm" type="button" data-toast="时间筛选（原型演示）"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg><span>今天</span></button></div>
+    </div>
+  </div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>会话 ID</th><th>Agent</th><th>用户</th><th>轮次</th><th>Token</th><th>时长</th><th>状态</th><th>开始时间</th><th class="actions-cell">操作</th></tr></thead><tbody>
+        <tr data-search-row data-status-row="completed">
+          <td><span class="code">conv_9f31a8</span></td>
+          <td><a class="cell-main" href="agent-detail.html">智能客服助手</a></td>
+          <td>访客-1042</td>
+          <td>6</td>
+          <td>2,840</td>
+          <td>1.6 s</td>
+          <td><span class="badge badge--teal">已完成</span></td>
+          <td><span class="hint">2026-12-18 10:42:16</span></td>
+          <td class="actions-cell"><button class="icon-btn" type="button" title="查看对话记录" aria-label="查看会话 conv_9f31a8" data-action="open-conversation" data-conv-id="conv_9f31a8" data-conv-agent="智能客服助手" data-conv-user="访客-1042" data-conv-turns="6"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
+        </tr>
+        <tr data-search-row data-status-row="completed">
+          <td><span class="code">conv_9f31a2</span></td>
+          <td><a class="cell-main" href="agent-detail.html">智能客服助手</a></td>
+          <td>张三</td>
+          <td>4</td>
+          <td>1,920</td>
+          <td>2.1 s</td>
+          <td><span class="badge badge--teal">已完成</span></td>
+          <td><span class="hint">2026-12-18 10:40:08</span></td>
+          <td class="actions-cell"><button class="icon-btn" type="button" title="查看对话记录" aria-label="查看会话 conv_9f31a2" data-action="open-conversation" data-conv-id="conv_9f31a2" data-conv-agent="智能客服助手" data-conv-user="张三" data-conv-turns="4"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
+        </tr>
+        <tr data-search-row data-status-row="completed">
+          <td><span class="code">conv_9f319c</span></td>
+          <td><a class="cell-main" href="agent-detail.html">代码审查助手</a></td>
+          <td>研发-王工</td>
+          <td>3</td>
+          <td>4,680</td>
+          <td>3.4 s</td>
+          <td><span class="badge badge--teal">已完成</span></td>
+          <td><span class="hint">2026-12-18 10:37:54</span></td>
+          <td class="actions-cell"><button class="icon-btn" type="button" title="查看对话记录" aria-label="查看会话 conv_9f319c" data-action="open-conversation" data-conv-id="conv_9f319c" data-conv-agent="代码审查助手" data-conv-user="研发-王工" data-conv-turns="3"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
+        </tr>
+        <tr data-search-row data-status-row="timeout">
+          <td><span class="code">conv_9f3190</span></td>
+          <td><a class="cell-main" href="agent-detail.html">营销文案生成器</a></td>
+          <td>运营-李四</td>
+          <td>2</td>
+          <td>860</td>
+          <td>4.8 s</td>
+          <td><span class="badge badge--amber">超时</span></td>
+          <td><span class="hint">2026-12-18 10:35:21</span></td>
+          <td class="actions-cell"><button class="icon-btn" type="button" title="查看对话记录" aria-label="查看会话 conv_9f3190" data-action="open-conversation" data-conv-id="conv_9f3190" data-conv-agent="营销文案生成器" data-conv-user="运营-李四" data-conv-turns="2"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
+        </tr>
+        <tr data-search-row data-status-row="completed">
+          <td><span class="code">conv_9f3188</span></td>
+          <td><a class="cell-main" href="agent-detail.html">智能客服助手</a></td>
+          <td>访客-1039</td>
+          <td>5</td>
+          <td>2,310</td>
+          <td>1.9 s</td>
+          <td><span class="badge badge--teal">已完成</span></td>
+          <td><span class="hint">2026-12-18 10:31:09</span></td>
+          <td class="actions-cell"><button class="icon-btn" type="button" title="查看对话记录" aria-label="查看会话 conv_9f3188" data-action="open-conversation" data-conv-id="conv_9f3188" data-conv-agent="智能客服助手" data-conv-user="访客-1039" data-conv-turns="5"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
+        </tr>
+        <tr data-search-row data-status-row="completed">
+          <td><span class="code">conv_9f3174</span></td>
+          <td><a class="cell-main" href="agent-detail.html">合同审阅助手</a></td>
+          <td>法务-赵律</td>
+          <td>8</td>
+          <td>7,240</td>
+          <td>6.2 s</td>
+          <td><span class="badge badge--teal">已完成</span></td>
+          <td><span class="hint">2026-12-18 10:18:42</span></td>
+          <td class="actions-cell"><button class="icon-btn" type="button" title="查看对话记录" aria-label="查看会话 conv_9f3174" data-action="open-conversation" data-conv-id="conv_9f3174" data-conv-agent="合同审阅助手" data-conv-user="法务-赵律" data-conv-turns="8"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
+        </tr>
+        <tr data-search-row data-status-row="ongoing">
+          <td><span class="code">conv_9f3160</span></td>
+          <td><a class="cell-main" href="agent-detail.html">数据分析助手</a></td>
+          <td>分析师-陈</td>
+          <td>3</td>
+          <td>1,480</td>
+          <td>2.4 s</td>
+          <td><span class="badge badge--azure">进行中</span></td>
+          <td><span class="hint">2026-12-18 10:12:05</span></td>
+          <td class="actions-cell"><button class="icon-btn" type="button" title="查看对话记录" aria-label="查看会话 conv_9f3160" data-action="open-conversation" data-conv-id="conv_9f3160" data-conv-agent="数据分析助手" data-conv-user="分析师-陈" data-conv-turns="3"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
+        </tr>
+        <tr data-search-row data-status-row="completed">
+          <td><span class="code">conv_9f314c</span></td>
+          <td><a class="cell-main" href="agent-detail.html">智能客服助手</a></td>
+          <td>访客-1031</td>
+          <td>4</td>
+          <td>1,760</td>
+          <td>1.7 s</td>
+          <td><span class="badge badge--teal">已完成</span></td>
+          <td><span class="hint">2026-12-18 09:58:33</span></td>
+          <td class="actions-cell"><button class="icon-btn" type="button" title="查看对话记录" aria-label="查看会话 conv_9f314c" data-action="open-conversation" data-conv-id="conv_9f314c" data-conv-agent="智能客服助手" data-conv-user="访客-1031" data-conv-turns="4"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></td>
+        </tr></tbody></table></div>
+  <div class="pagination"><span>显示 1–8 条，共 1,284 条</span><div class="pages"><button class="page-btn" type="button" aria-label="上一页"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="page-btn is-current" type="button">1</button><button class="page-btn" type="button">2</button><button class="page-btn" type="button">3</button><button class="page-btn" type="button" aria-label="下一页"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
+</div>
+<div class="drawer" id="conversation-drawer" hidden>
+  <div class="drawer-backdrop"></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="conv-drawer-title">
+    <div class="drawer-head">
+      <div><h3 class="modal-title" id="conv-drawer-title">会话详情 <span class="code" data-field="conv-id">conv_9f31a8</span></h3><p class="modal-sub"><span data-field="conv-agent">智能客服助手</span>，用户 <span data-field="conv-user">访客-1042</span>，<span data-field="conv-turns">6</span> 轮</p></div>
+      <button class="icon-btn" type="button" data-close aria-label="关闭详情"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="drawer-body">
+      <div class="chat-body drawer-chat">
+        <div class="msg is-user"><span class="msg-avatar">访</span><div class="msg-bubble">如何快速创建一个 Agent？</div></div>
+        <div class="msg"><span class="msg-avatar">辰</span><div class="msg-bubble"><p>进入「Agent 管理」点击「新建 Agent」，填写名称并选择绑定模型，配置系统提示词后保存并发布即可。发布完成后需要手动启动。</p><div class="msg-meta"><span>1.4 s</span><span>486 tokens</span></div></div></div>
+        <div class="msg is-user"><span class="msg-avatar">访</span><div class="msg-bubble">知识库支持哪些文件格式？</div></div>
+        <div class="msg"><span class="msg-avatar">辰</span><div class="msg-bubble"><p>目前支持 PDF、DOC、DOCX、TXT、MD、HTML、CSV、XLS、XLSX 等格式，上传后会自动解析并分段。</p><div class="msg-meta"><span>1.2 s</span><span>324 tokens</span></div></div></div>
+      </div>
+    </div>
+  </aside>
+</div>
+      </main>
+    </div>
+  </div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+</body>
+</html>

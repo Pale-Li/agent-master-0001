@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>用户管理 - 辰光 Agent</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+  <script src="assets/js/app.js" defer></script>
+</head>
+<body class="app-page" data-page="system-users" >
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div class="app-shell">
+    
+  <aside class="sidebar">
+    <a class="brand" href="index.html" aria-label="辰光 Agent 工作台">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#1565d8"/><path d="M8 25a12 12 0 0 1 24 0" fill="none" stroke="#bfe8ff" stroke-width="2.2" stroke-linecap="round"/><path d="M12.5 25a7.5 7.5 0 0 1 15 0" fill="none" stroke="#7fd8ff" stroke-width="2.2" stroke-linecap="round"/><circle cx="20" cy="25" r="2.4" fill="#ffffff"/></svg>
+      <span class="brand-copy"><span class="brand-name">辰光 Agent</span><span class="brand-sub">企业智能调度台</span></span>
+    </a>
+    <nav class="nav-scroll" aria-label="主导航">
+      <div class="nav-group" data-group="platform">
+        <button class="nav-group-head" type="button" data-action="toggle-group" aria-expanded="true"><span>平台功能</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="nav-group-body"><a class="nav-link" href="index.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><span>工作台</span></a><a class="nav-link" href="agents.html" data-menu-perm="agent:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6"/><circle cx="12" cy="3" r="1"/></svg><span>Agent管理</span></a><div class="nav-parent"><a class="nav-link" href="models.html" data-menu-perm="model:list provider:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg><span>模型管理</span></a><div class="nav-sub"><a class="nav-sub-link" href="models.html">模型列表</a><a class="nav-sub-link" href="providers.html">供应商管理</a></div></div><a class="nav-link" href="prompts.html" data-menu-perm="prompt:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Prompt管理</span></a><a class="nav-link" href="knowledge.html" data-menu-perm="knowledge:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16M8 8h8M8 12h5"/></svg><span>知识库</span></a><a class="nav-link" href="tools.html" data-menu-perm="tool:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/></svg><span>工具管理</span></a><a class="nav-link" href="conversations.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2.2-3.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10h7M8.5 13.5h4"/></svg><span>对话日志</span></a><a class="nav-link" href="analytics.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg><span>数据统计</span></a></div>
+      </div>
+      <div class="nav-group" data-group="system">
+        <button class="nav-group-head" type="button" data-action="toggle-group" aria-expanded="true"><span>系统管理</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="nav-group-body"><a class="nav-link active" href="system-users.html" data-menu-perm="user:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 6"/></svg><span>用户管理</span></a><a class="nav-link" href="system-roles.html" data-menu-perm="role:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>角色管理</span></a><a class="nav-link" href="system-permissions.html" data-menu-perm="permission:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></svg><span>权限管理</span></a><a class="nav-link" href="system-api-keys.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></svg><span>API密钥</span></a><a class="nav-link" href="system-audit.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 11h6M9 15h4"/></svg><span>审计日志</span></a><a class="nav-link" href="system-alerts.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span>告警规则</span></a><a class="nav-link" href="system-settings.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h7M15 18h5"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></svg><span>系统配置</span></a></div>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <a class="user-card" href="profile.html">
+        <span class="avatar">管</span>
+        <span class="user-meta"><strong id="side-user-name">管理员</strong><small id="side-user-mail">admin@example.com</small></span>
+        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+      <div class="foot-actions">
+        <a class="foot-link" href="profile.html"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>修改密码</span></a>
+        <a class="foot-link" href="login.html" data-action="logout"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M14 8l4 4-4 4M18 12H9"/></svg><span>退出登录</span></a>
+      </div>
+    </div>
+  </aside>
+    <div class="main">
+      
+    <header class="topbar">
+      <div class="crumb" aria-label="面包屑"><a href="index.html">首页</a><span class="crumb-sep">/</span><span class="crumb-current">系统管理</span><span class="crumb-sep">/</span><span class="crumb-current">用户管理</span></div>
+      <div class="topbar-actions">
+        <label class="top-search"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" placeholder="搜索 Agent、模型、Prompt" data-search-all aria-label="全局搜索"><kbd>/</kbd></label>
+        <span class="status-pill"><i></i>系统运行正常</span>
+        <button class="role-chip" type="button" data-action="toggle-role" aria-pressed="false" title="切换演示视角"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="role-chip-label">管理员视角</span></button>
+        <a class="icon-btn" href="system-alerts.html" aria-label="查看告警"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="dot"></span></a>
+        <a class="avatar-link" href="profile.html" aria-label="个人中心"><span class="avatar">管</span></a>
+      </div>
+    </header>
+      <main class="content" id="main-content">
+        <div class="page-head"><div><h1 class="page-title">用户管理</h1><p class="page-sub">管理平台用户账户与角色分配，删除用户受“当前登录用户”与“最后一个启用超管”保护。</p></div><div class="page-actions"><button type="button" class="btn btn-primary" data-open="modal-user-create" data-perm="user:create"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>添加用户</span></button></div></div>
+<div class="panel" data-table-scope>
+  <div class="panel-head"><div><h3 class="panel-title">全部用户</h3><p class="panel-sub">共 5 个用户，4 个启用、1 个禁用</p></div><div class="panel-tools"><button class="btn btn-ghost btn-sm" type="button" data-toast="用户列表已刷新（原型演示）"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/></svg><span>刷新</span></button></div></div>
+  <div class="panel-body mb-14">
+    <div class="toolbar">
+      <div class="toolbar-left"><label class="search-field"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" placeholder="搜索用户名或邮箱" data-search-table aria-label="搜索用户"></label>
+        <div class="segmented" data-filter-bar><button class="is-active" type="button" data-status-filter="all">全部</button><button type="button" data-status-filter="active">启用</button><button type="button" data-status-filter="disabled">禁用</button></div>
+      </div>
+      <div class="toolbar-right"><span class="hint">用户名与邮箱全局唯一</span></div>
+    </div>
+  </div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>用户</th><th>姓名</th><th>状态</th><th>角色</th><th>最近登录</th><th class="actions-cell">操作</th></tr></thead><tbody>
+        <tr data-search-row data-status-row="active">
+          <td><div class="cell-title"><span class="cell-avatar">管</span><div><span class="cell-main">admin</span><div class="cell-sub">admin@example.com</div></div></div></td>
+          <td>管理员</td>
+          <td><span class="badge badge--teal">启用</span></td>
+          <td><span class="chip chip--azure">管理员 admin</span></td>
+          <td><span class="hint">2026-12-18 09:12</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <button class="icon-btn" type="button" title="分配角色" aria-label="为 admin 分配角色" data-open="modal-assign-roles" data-perm="user:assign"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></button>
+            <button class="icon-btn danger" type="button" title="当前登录用户不可删除" aria-label="删除用户 admin（当前登录用户不可删除）" data-toast="不能删除当前登录用户本人" data-toast-tone="warn" data-perm="user:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr>
+        <tr data-search-row data-status-row="active">
+          <td><div class="cell-title"><span class="cell-avatar">运</span><div><span class="cell-main">operator</span><div class="cell-sub">operator@example.com</div></div></div></td>
+          <td>运营人员</td>
+          <td><span class="badge badge--teal">启用</span></td>
+          <td><span class="chip chip--teal">运营人员 operator</span></td>
+          <td><span class="hint">2026-12-18 08:40</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <button class="icon-btn" type="button" title="分配角色" aria-label="为 operator 分配角色" data-open="modal-assign-roles" data-perm="user:assign"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除用户" aria-label="删除用户 operator" data-open="modal-delete-user" data-perm="user:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr>
+        <tr data-search-row data-status-row="active">
+          <td><div class="cell-title"><span class="cell-avatar">张</span><div><span class="cell-main">zhangsan</span><div class="cell-sub">zhangsan@example.com</div></div></div></td>
+          <td>张三</td>
+          <td><span class="badge badge--teal">启用</span></td>
+          <td><span class="hint">未分配角色</span></td>
+          <td><span class="hint">2026-12-16 14:22</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <button class="icon-btn" type="button" title="分配角色" aria-label="为 zhangsan 分配角色" data-open="modal-assign-roles" data-perm="user:assign"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除用户" aria-label="删除用户 zhangsan" data-open="modal-delete-user" data-perm="user:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr>
+        <tr data-search-row data-status-row="active">
+          <td><div class="cell-title"><span class="cell-avatar">李</span><div><span class="cell-main">lisi</span><div class="cell-sub">lisi@example.com</div></div></div></td>
+          <td>李四</td>
+          <td><span class="badge badge--teal">启用</span></td>
+          <td><span class="chip chip--slate">审计只读 auditor</span></td>
+          <td><span class="hint">2026-12-15 10:03</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <button class="icon-btn" type="button" title="分配角色" aria-label="为 lisi 分配角色" data-open="modal-assign-roles" data-perm="user:assign"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除用户" aria-label="删除用户 lisi" data-open="modal-delete-user" data-perm="user:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr>
+        <tr data-search-row data-status-row="disabled">
+          <td><div class="cell-title"><span class="cell-avatar">王</span><div><span class="cell-main">wangwu</span><div class="cell-sub">wangwu@example.com</div></div></div></td>
+          <td>王五</td>
+          <td><span class="badge badge--slate">禁用</span></td>
+          <td><span class="chip chip--teal">运营人员 operator</span></td>
+          <td><span class="hint">2026-11-30 17:45</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <button class="icon-btn" type="button" title="分配角色" aria-label="为 wangwu 分配角色" data-open="modal-assign-roles" data-perm="user:assign"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除用户" aria-label="删除用户 wangwu" data-open="modal-delete-user" data-perm="user:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr></tbody></table></div>
+  <div class="pagination"><span>显示 1–5 条，共 5 条</span><div class="pages"><button class="page-btn" type="button" aria-label="上一页"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="page-btn is-current" type="button">1</button><button class="page-btn" type="button" aria-label="下一页"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
+</div>
+<div class="modal" id="modal-user-create" hidden>
+  <div class="modal-backdrop"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="user-create-title">
+    <div class="modal-head"><div><h3 class="modal-title" id="user-create-title">添加用户</h3><p class="modal-sub">创建后可通过“分配角色”授予权限集合</p></div><button class="icon-btn" type="button" data-close aria-label="关闭弹窗"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <form data-form="user" data-success="用户已创建（原型演示）">
+      <div class="modal-body">
+        <div class="field"><label class="label" for="user-username">用户名<span class="req">*</span></label><input class="input" id="user-username" type="text" placeholder="如 zhangsan"></div>
+        <div class="field"><label class="label" for="user-email">邮箱<span class="req">*</span></label><input class="input" id="user-email" type="email" placeholder="name@example.com"></div>
+        <div class="field"><label class="label" for="user-password">初始密码<span class="req">*</span></label><input class="input" id="user-password" type="password" placeholder="至少 6 位"></div>
+      </div>
+      <div class="modal-foot"><button class="btn btn-ghost" type="button" data-close>取消</button><button class="btn btn-primary" type="submit"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg><span>创建用户</span></button></div>
+    </form>
+  </div>
+</div>
+<div class="modal" id="modal-assign-roles" hidden>
+  <div class="modal-backdrop"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="assign-roles-title">
+    <div class="modal-head"><div><h3 class="modal-title" id="assign-roles-title">分配角色</h3><p class="modal-sub">保存后新权限在下一次请求立即生效</p></div><button class="icon-btn" type="button" data-close aria-label="关闭弹窗"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <form data-form="roles" data-success="用户角色已更新（原型演示）">
+      <div class="modal-body">
+        <label class="option-row"><span class="inline"><input type="checkbox" checked> 管理员 <span class="code">admin</span></span><span class="hint">44 项权限</span></label>
+        <label class="option-row"><span class="inline"><input type="checkbox"> 运营人员 <span class="code">operator</span></span><span class="hint">9 项只读</span></label>
+        <label class="option-row"><span class="inline"><input type="checkbox"> 审计只读 <span class="code">auditor</span></span><span class="hint">4 项只读</span></label>
+        <div class="info-banner"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>分配角色需要 <span class="code">user:assign</span> 权限，并需要 <span class="code">role:list</span> 权限加载角色列表。</span></div>
+      </div>
+      <div class="modal-foot"><button class="btn btn-ghost" type="button" data-close>取消</button><button class="btn btn-primary" type="submit"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg><span>保存</span></button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="modal-delete-user" hidden>
+  <div class="modal-backdrop"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-delete-user-title">
+    <div class="modal-head">
+      <div><h3 class="modal-title" id="modal-delete-user-title">删除用户？</h3><p class="modal-sub">该操作在原型中仅作演示，不会真正删除数据。</p></div>
+      <button class="icon-btn" type="button" data-close aria-label="关闭弹窗"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body"><div class="info-banner amber"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 9v5M12 17h.01"/></svg><span>不能删除当前登录用户本人，也不能删除最后一个启用中的超级管理员；管理员会收到可读的业务错误提示。原型演示中不会真正删除数据。</span></div></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close>取消</button>
+      <button class="btn btn-warn" type="button" data-close data-toast="已删除用户（原型演示）">确认删除</button>
+    </div>
+  </div>
+</div>
+      </main>
+    </div>
+  </div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+</body>
+</html>

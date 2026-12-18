@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prompt 管理 - 辰光 Agent</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+  <script src="assets/js/app.js" defer></script>
+</head>
+<body class="app-page" data-page="prompts" >
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div class="app-shell">
+    
+  <aside class="sidebar">
+    <a class="brand" href="index.html" aria-label="辰光 Agent 工作台">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#1565d8"/><path d="M8 25a12 12 0 0 1 24 0" fill="none" stroke="#bfe8ff" stroke-width="2.2" stroke-linecap="round"/><path d="M12.5 25a7.5 7.5 0 0 1 15 0" fill="none" stroke="#7fd8ff" stroke-width="2.2" stroke-linecap="round"/><circle cx="20" cy="25" r="2.4" fill="#ffffff"/></svg>
+      <span class="brand-copy"><span class="brand-name">辰光 Agent</span><span class="brand-sub">企业智能调度台</span></span>
+    </a>
+    <nav class="nav-scroll" aria-label="主导航">
+      <div class="nav-group" data-group="platform">
+        <button class="nav-group-head" type="button" data-action="toggle-group" aria-expanded="true"><span>平台功能</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="nav-group-body"><a class="nav-link" href="index.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><span>工作台</span></a><a class="nav-link" href="agents.html" data-menu-perm="agent:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6"/><circle cx="12" cy="3" r="1"/></svg><span>Agent管理</span></a><div class="nav-parent"><a class="nav-link" href="models.html" data-menu-perm="model:list provider:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg><span>模型管理</span></a><div class="nav-sub"><a class="nav-sub-link" href="models.html">模型列表</a><a class="nav-sub-link" href="providers.html">供应商管理</a></div></div><a class="nav-link active" href="prompts.html" data-menu-perm="prompt:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Prompt管理</span></a><a class="nav-link" href="knowledge.html" data-menu-perm="knowledge:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16M8 8h8M8 12h5"/></svg><span>知识库</span></a><a class="nav-link" href="tools.html" data-menu-perm="tool:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/></svg><span>工具管理</span></a><a class="nav-link" href="conversations.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2.2-3.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10h7M8.5 13.5h4"/></svg><span>对话日志</span></a><a class="nav-link" href="analytics.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg><span>数据统计</span></a></div>
+      </div>
+      <div class="nav-group" data-group="system">
+        <button class="nav-group-head" type="button" data-action="toggle-group" aria-expanded="true"><span>系统管理</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="nav-group-body"><a class="nav-link" href="system-users.html" data-menu-perm="user:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 6"/></svg><span>用户管理</span></a><a class="nav-link" href="system-roles.html" data-menu-perm="role:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>角色管理</span></a><a class="nav-link" href="system-permissions.html" data-menu-perm="permission:list"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></svg><span>权限管理</span></a><a class="nav-link" href="system-api-keys.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></svg><span>API密钥</span></a><a class="nav-link" href="system-audit.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 11h6M9 15h4"/></svg><span>审计日志</span></a><a class="nav-link" href="system-alerts.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span>告警规则</span></a><a class="nav-link" href="system-settings.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h7M15 18h5"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></svg><span>系统配置</span></a></div>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <a class="user-card" href="profile.html">
+        <span class="avatar">管</span>
+        <span class="user-meta"><strong id="side-user-name">管理员</strong><small id="side-user-mail">admin@example.com</small></span>
+        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+      <div class="foot-actions">
+        <a class="foot-link" href="profile.html"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>修改密码</span></a>
+        <a class="foot-link" href="login.html" data-action="logout"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M14 8l4 4-4 4M18 12H9"/></svg><span>退出登录</span></a>
+      </div>
+    </div>
+  </aside>
+    <div class="main">
+      
+    <header class="topbar">
+      <div class="crumb" aria-label="面包屑"><a href="index.html">首页</a><span class="crumb-sep">/</span><span class="crumb-current">Prompt管理</span></div>
+      <div class="topbar-actions">
+        <label class="top-search"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" placeholder="搜索 Agent、模型、Prompt" data-search-all aria-label="全局搜索"><kbd>/</kbd></label>
+        <span class="status-pill"><i></i>系统运行正常</span>
+        <button class="role-chip" type="button" data-action="toggle-role" aria-pressed="false" title="切换演示视角"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="role-chip-label">管理员视角</span></button>
+        <a class="icon-btn" href="system-alerts.html" aria-label="查看告警"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="dot"></span></a>
+        <a class="avatar-link" href="profile.html" aria-label="个人中心"><span class="avatar">管</span></a>
+      </div>
+    </header>
+      <main class="content" id="main-content">
+        <div class="page-head"><div><h1 class="page-title">Prompt 管理</h1><p class="page-sub">管理提示词模板、变量定义与版本发布，沉淀可复用的业务 Prompt。</p></div><div class="page-actions"><a class="btn btn-primary" href="prompt-create.html" data-perm="prompt:create"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建 Prompt</span></a></div></div>
+<div class="panel" data-table-scope>
+  <div class="panel-head"><div><h3 class="panel-title">Prompt 模板</h3><p class="panel-sub">共 6 个 Prompt，其中 4 个已发布</p></div><div class="panel-tools"><button class="btn btn-ghost btn-sm" type="button" data-toast="Prompt 列表已刷新（原型演示）"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/></svg><span>刷新</span></button></div></div>
+  <div class="panel-body pb-14">
+    <div class="toolbar">
+      <div class="toolbar-left"><label class="search-field"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" placeholder="搜索 Prompt 名称或描述" data-search-table aria-label="搜索 Prompt"></label>
+        <div class="segmented" data-filter-bar><button class="is-active" type="button" data-status-filter="all">全部</button><button type="button" data-status-filter="published">已发布</button><button type="button" data-status-filter="draft">草稿</button></div>
+      </div>
+      <div class="toolbar-right"><span class="hint">按最近更新时间排序</span></div>
+    </div>
+  </div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Prompt</th><th>分类</th><th>标签</th><th>变量数</th><th>版本</th><th>状态</th><th>更新时间</th><th class="actions-cell">操作</th></tr></thead><tbody>
+        <tr data-search-row data-status-row="published">
+          <td><div class="cell-title"><span class="cell-avatar ">智</span><div><a class="cell-main" href="prompt-versions.html">智能客服助手</a><div class="cell-sub">通用智能客服系统提示词，结合知识库回答</div></div></div></td>
+          <td><span class="chip chip--slate">客户服务</span></td>
+          <td><div class="inline flex-wrap gap-4"><span class="tag">客服</span><span class="tag">问答</span><span class="tag">通用</span></div></td>
+          <td>2</td>
+          <td><span class="code">v1.0</span></td>
+          <td><span class="badge badge--teal">已发布</span></td>
+          <td><span class="hint">12-17 15:20</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <a class="icon-btn" href="prompt-versions.html" title="版本历史" aria-label="查看 智能客服助手 版本"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5" opacity=".55"/></svg></a>
+            <a class="icon-btn" href="prompt-create.html" title="编辑" aria-label="编辑 智能客服助手" data-perm="prompt:update"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></a>
+            <button class="icon-btn" type="button" title="发布新版本" aria-label="发布 智能客服助手" data-open="modal-publish-prompt" data-perm="prompt:publish"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除" aria-label="删除 智能客服助手" data-open="modal-delete-prompt" data-perm="prompt:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr>
+        <tr data-search-row data-status-row="published">
+          <td><div class="cell-title"><span class="cell-avatar ">代</span><div><a class="cell-main" href="prompt-versions.html">代码审查专家</a><div class="cell-sub">从正确性、性能、安全、可读性审查代码</div></div></div></td>
+          <td><span class="chip chip--slate">研发提效</span></td>
+          <td><div class="inline flex-wrap gap-4"><span class="tag">代码</span><span class="tag">审查</span></div></td>
+          <td>2</td>
+          <td><span class="code">v1.0</span></td>
+          <td><span class="badge badge--teal">已发布</span></td>
+          <td><span class="hint">12-16 10:08</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <a class="icon-btn" href="prompt-versions.html" title="版本历史" aria-label="查看 代码审查专家 版本"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5" opacity=".55"/></svg></a>
+            <a class="icon-btn" href="prompt-create.html" title="编辑" aria-label="编辑 代码审查专家" data-perm="prompt:update"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></a>
+            <button class="icon-btn" type="button" title="发布新版本" aria-label="发布 代码审查专家" data-open="modal-publish-prompt" data-perm="prompt:publish"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除" aria-label="删除 代码审查专家" data-open="modal-delete-prompt" data-perm="prompt:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr>
+        <tr data-search-row data-status-row="published">
+          <td><div class="cell-title"><span class="cell-avatar ">文</span><div><a class="cell-main" href="prompt-versions.html">文案润色助手</a><div class="cell-sub">润色和优化中文营销与产品文案</div></div></div></td>
+          <td><span class="chip chip--slate">内容创作</span></td>
+          <td><div class="inline flex-wrap gap-4"><span class="tag">文案</span><span class="tag">润色</span></div></td>
+          <td>2</td>
+          <td><span class="code">v1.0</span></td>
+          <td><span class="badge badge--teal">已发布</span></td>
+          <td><span class="hint">12-15 18:42</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <a class="icon-btn" href="prompt-versions.html" title="版本历史" aria-label="查看 文案润色助手 版本"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5" opacity=".55"/></svg></a>
+            <a class="icon-btn" href="prompt-create.html" title="编辑" aria-label="编辑 文案润色助手" data-perm="prompt:update"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></a>
+            <button class="icon-btn" type="button" title="发布新版本" aria-label="发布 文案润色助手" data-open="modal-publish-prompt" data-perm="prompt:publish"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除" aria-label="删除 文案润色助手" data-open="modal-delete-prompt" data-perm="prompt:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr>
+        <tr data-search-row data-status-row="draft">
+          <td><div class="cell-title"><span class="cell-avatar ">多</span><div><a class="cell-main" href="prompt-versions.html">多语言翻译</a><div class="cell-sub">将文本翻译为指定语言并保留术语</div></div></div></td>
+          <td><span class="chip chip--slate">语言工具</span></td>
+          <td><div class="inline flex-wrap gap-4"><span class="tag">翻译</span><span class="tag">多语言</span></div></td>
+          <td>2</td>
+          <td><span class="code">v0.1</span></td>
+          <td><span class="badge badge--slate">草稿</span></td>
+          <td><span class="hint">12-14 09:36</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <a class="icon-btn" href="prompt-versions.html" title="版本历史" aria-label="查看 多语言翻译 版本"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5" opacity=".55"/></svg></a>
+            <a class="icon-btn" href="prompt-create.html" title="编辑" aria-label="编辑 多语言翻译" data-perm="prompt:update"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></a>
+            <button class="icon-btn" type="button" title="发布新版本" aria-label="发布 多语言翻译" data-open="modal-publish-prompt" data-perm="prompt:publish"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除" aria-label="删除 多语言翻译" data-open="modal-delete-prompt" data-perm="prompt:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr>
+        <tr data-search-row data-status-row="published">
+          <td><div class="cell-title"><span class="cell-avatar ">会</span><div><a class="cell-main" href="prompt-versions.html">会议纪要提炼</a><div class="cell-sub">从会议记录中提取决议、待办与负责人</div></div></div></td>
+          <td><span class="chip chip--slate">办公协作</span></td>
+          <td><div class="inline flex-wrap gap-4"><span class="tag">纪要</span><span class="tag">总结</span></div></td>
+          <td>2</td>
+          <td><span class="code">v1.1</span></td>
+          <td><span class="badge badge--teal">已发布</span></td>
+          <td><span class="hint">12-13 14:12</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <a class="icon-btn" href="prompt-versions.html" title="版本历史" aria-label="查看 会议纪要提炼 版本"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5" opacity=".55"/></svg></a>
+            <a class="icon-btn" href="prompt-create.html" title="编辑" aria-label="编辑 会议纪要提炼" data-perm="prompt:update"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></a>
+            <button class="icon-btn" type="button" title="发布新版本" aria-label="发布 会议纪要提炼" data-open="modal-publish-prompt" data-perm="prompt:publish"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除" aria-label="删除 会议纪要提炼" data-open="modal-delete-prompt" data-perm="prompt:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr>
+        <tr data-search-row data-status-row="draft">
+          <td><div class="cell-title"><span class="cell-avatar ">S</span><div><a class="cell-main" href="prompt-versions.html">SQL 优化顾问</a><div class="cell-sub">分析 SQL 执行计划并给出优化建议</div></div></div></td>
+          <td><span class="chip chip--slate">研发提效</span></td>
+          <td><div class="inline flex-wrap gap-4"><span class="tag">SQL</span><span class="tag">数据库</span></div></td>
+          <td>2</td>
+          <td><span class="code">v0.2</span></td>
+          <td><span class="badge badge--slate">草稿</span></td>
+          <td><span class="hint">12-12 11:05</span></td>
+          <td class="actions-cell"><div class="row-actions">
+            <a class="icon-btn" href="prompt-versions.html" title="版本历史" aria-label="查看 SQL 优化顾问 版本"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5" opacity=".55"/></svg></a>
+            <a class="icon-btn" href="prompt-create.html" title="编辑" aria-label="编辑 SQL 优化顾问" data-perm="prompt:update"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></a>
+            <button class="icon-btn" type="button" title="发布新版本" aria-label="发布 SQL 优化顾问" data-open="modal-publish-prompt" data-perm="prompt:publish"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
+            <button class="icon-btn danger" type="button" title="删除" aria-label="删除 SQL 优化顾问" data-open="modal-delete-prompt" data-perm="prompt:delete"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div></td>
+        </tr></tbody></table></div>
+  <div class="pagination"><span>显示 1–6 条，共 6 条</span><div class="pages"><button class="page-btn" type="button" aria-label="上一页"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="page-btn is-current" type="button">1</button><button class="page-btn" type="button" aria-label="下一页"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
+</div>
+
+<div class="modal" id="modal-publish-prompt" hidden>
+  <div class="modal-backdrop"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-publish-prompt-title">
+    <div class="modal-head">
+      <div><h3 class="modal-title" id="modal-publish-prompt-title">发布 Prompt 新版本</h3><p class="modal-sub">发布后会生成新的版本快照并更新 Prompt 的当前版本号。</p></div>
+      <button class="icon-btn" type="button" data-close aria-label="关闭弹窗"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <form data-form="publish" data-success="Prompt 已发布新版本（原型演示）">
+      <div class="modal-body">
+        <div class="field"><label class="label" for="modal-publish-prompt-changelog">变更说明</label>
+          <textarea class="textarea" id="modal-publish-prompt-changelog" name="changelog" rows="4" placeholder="说明本次变更内容，便于团队成员回溯"></textarea>
+        </div>
+        <div class="info-banner"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>发布后将生成一份新的配置快照，当前运行中的会话不受影响；发布完成后状态会重置为已停用，需要手动启动。</span></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" data-close>取消</button>
+        <button class="btn btn-primary" type="submit"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg><span>确认发布</span></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="modal-delete-prompt" hidden>
+  <div class="modal-backdrop"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-delete-prompt-title">
+    <div class="modal-head">
+      <div><h3 class="modal-title" id="modal-delete-prompt-title">删除 Prompt？</h3><p class="modal-sub">该操作在原型中仅作演示，不会真正删除数据。</p></div>
+      <button class="icon-btn" type="button" data-close aria-label="关闭弹窗"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body"><div class="info-banner amber"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 9v5M12 17h.01"/></svg><span>删除 Prompt 会同时删除全部历史版本快照，且不可恢复。原型演示中不会真正删除数据。</span></div></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close>取消</button>
+      <button class="btn btn-warn" type="button" data-close data-toast="已删除 Prompt（原型演示）">确认删除</button>
+    </div>
+  </div>
+</div>
+      </main>
+    </div>
+  </div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+</body>
+</html>

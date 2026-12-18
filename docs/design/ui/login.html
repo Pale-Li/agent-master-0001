@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 - 辰光 Agent</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+  <script src="assets/js/app.js" defer></script>
+</head>
+<body class="" >
+  
+<div class="auth-shell">
+  <section class="auth-visual" aria-label="品牌展示">
+    <div class="auth-brand"><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#1565d8"/><path d="M8 25a12 12 0 0 1 24 0" fill="none" stroke="#bfe8ff" stroke-width="2.2" stroke-linecap="round"/><path d="M12.5 25a7.5 7.5 0 0 1 15 0" fill="none" stroke="#7fd8ff" stroke-width="2.2" stroke-linecap="round"/><circle cx="20" cy="25" r="2.4" fill="#ffffff"/></svg><span><span class="brand-name">辰光 Agent</span><span class="brand-sub d-block">企业智能调度台</span></span></div>
+    <div class="auth-copy">
+      <h1>让每一次智能调度，<br>都有迹可循。</h1>
+      <p>辰光 Agent 将模型、提示词、知识库与工具编排在同一条清晰链路上，让企业团队看见每一次决策的来路，也看清每一次运行的边界。</p>
+      <div class="auth-facts">
+        <div class="auth-fact"><strong>44</strong><span>项细粒度权限编码</span></div>
+        <div class="auth-fact"><strong>9</strong><span>个权限资源域</span></div>
+        <div class="auth-fact"><strong>6</strong><span>大核心业务模块</span></div>
+      </div>
+    </div>
+    <div class="auth-foot">辰光 Agent 平台 V2，企业级智能 Agent 管理平台</div>
+    <svg class="auth-orbit" viewBox="0 0 560 560" aria-hidden="true">
+      <circle cx="280" cy="280" r="230" fill="none" stroke="#b9ddf7" stroke-width="1.4"/>
+      <circle cx="280" cy="280" r="180" fill="none" stroke="#a8d4f3" stroke-width="1.4" stroke-dasharray="6 8"/>
+      <circle cx="280" cy="280" r="128" fill="none" stroke="#7fc2ee" stroke-width="1.6"/>
+      <circle cx="280" cy="280" r="78" fill="none" stroke="#4daee8" stroke-width="1.8"/>
+      <path d="M280 50 A230 230 0 0 1 462 145" fill="none" stroke="#1565d8" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M98 392 A230 230 0 0 1 62 322" fill="none" stroke="#27a9dd" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M398 423 A230 230 0 0 1 342 468" fill="none" stroke="#12897f" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="462" cy="145" r="8" fill="#1565d8"/>
+      <circle cx="462" cy="145" r="18" fill="#1565d8" fill-opacity="0.14"/>
+      <circle cx="62" cy="322" r="7" fill="#27a9dd"/>
+      <circle cx="342" cy="468" r="6" fill="#12897f"/>
+      <circle cx="280" cy="280" r="18" fill="#e3f0ff"/>
+      <circle cx="280" cy="280" r="8" fill="#1565d8"/>
+    </svg>
+  </section>
+  <section class="auth-panel" aria-label="登录表单">
+    <div class="auth-card">
+      <h2>登录控制台</h2>
+      <p class="auth-sub">使用平台账号进入辰光 Agent 管理控制台</p>
+      <form class="auth-form" data-login-form novalidate>
+        <div class="field">
+          <label class="label" for="username">用户名</label>
+          <div class="input-group"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input class="input" id="username" name="username" type="text" placeholder="请输入用户名" autocomplete="username"></div>
+        </div>
+        <div class="field">
+          <label class="label" for="password">密码</label>
+          <div class="input-group"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <input class="input has-suffix" id="password" name="password" type="password" placeholder="请输入密码" autocomplete="current-password">
+            <span class="input-suffix"><button class="icon-btn" type="button" data-toggle-password="password" aria-label="显示密码" aria-pressed="false"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="captcha">验证码</label>
+          <div class="captcha-row">
+            <div class="input-group"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><input class="input" id="captcha" name="captcha" type="text" maxlength="4" placeholder="请输入 4 位验证码" autocomplete="off"></div>
+            <button class="captcha-frame" type="button" data-action="refresh-captcha" title="点击刷新验证码" aria-label="刷新验证码"><canvas id="captcha-canvas" width="126" height="42"></canvas></button>
+            <button class="captcha-refresh" type="button" data-action="refresh-captcha" title="刷新验证码" aria-label="刷新验证码"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/></svg></button>
+          </div>
+        </div>
+        <div class="info-banner amber" data-auth-error hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 9v5M12 17h.01"/></svg><span>请输入完整登录信息</span></div>
+        <div class="auth-meta"><label class="checkbox-row"><input type="checkbox" checked> 保持登录状态</label><a href="no-permission.html">查看无权限页面示意</a></div>
+        <button class="btn btn-primary auth-submit" type="submit"><span>进入控制台</span></button>
+      </form>
+      <div class="auth-hint"><span>演示账号 <span class="code">admin / 123456</span></span><button class="btn btn-ghost btn-sm" type="button" data-action="fill-demo">一键填入</button></div>
+      <div class="auth-links"><span>运营账号 operator / 123456</span><a href="index.html">先看看工作台</a></div>
+    </div>
+  </section>
+</div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+</body>
+</html>
