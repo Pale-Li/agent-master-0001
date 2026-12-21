@@ -59,8 +59,6 @@ class CaptchaService:
         key = f"{self.CAPTCHA_KEY_PREFIX}{captcha.key}"
         # 2. 从redis获取数据
         stored_code = await self.redis.get(key)
-        print(f"stored_code: {stored_code}")
-        print(f"captcha.code: {captcha.code}")
 
         if not stored_code:
             raise BizException(code = 10001,message="验证码不存在或已过期")

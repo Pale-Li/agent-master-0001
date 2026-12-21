@@ -2,9 +2,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.infra.database import get_db
 from src.core.base_schema import ResponseSchema, PageResult
-from src.core.deps import PageParams
+from src.core.deps import PageParams, require_permission
+from src.core.permissions import PermissionCode
 from src.modules.provider.schema import ProviderCreate, ProviderUpdate, ProviderRead
 from src.modules.provider.service import ProviderService
+from src.modules.user.model import User
 
 router = APIRouter(prefix="/providers", tags=["模型供应商"])
 
@@ -18,6 +20,7 @@ def get_provider_service(db: AsyncSession = Depends(get_db)) -> ProviderService:
 async def create_provider(
     data: ProviderCreate,
     svc: ProviderService = Depends(get_provider_service),
+    current_user: User = Depends(require_permission(PermissionCode.PROVIDER_CREATE)),
 ):
     provider = await svc.create_provider(data)
     return ResponseSchema(data=ProviderRead.model_validate(provider))
@@ -27,6 +30,7 @@ async def create_provider(
 async def list_providers(
     params: PageParams = Depends(),
     svc: ProviderService = Depends(get_provider_service),
+    current_user: User = Depends(require_permission(PermissionCode.PROVIDER_LIST)),
 ):
     page_result = await svc.list_providers(params)
     return ResponseSchema(data=page_result)
@@ -36,6 +40,7 @@ async def list_providers(
 async def get_provider(
     provider_id: int,
     svc: ProviderService = Depends(get_provider_service),
+    current_user: User = Depends(require_permission(PermissionCode.PROVIDER_LIST)),
 ):
     provider = await svc.get_provider(provider_id)
     return ResponseSchema(data=ProviderRead.model_validate(provider))
@@ -46,6 +51,7 @@ async def update_provider(
     provider_id: int,
     data: ProviderUpdate,
     svc: ProviderService = Depends(get_provider_service),
+    current_user: User = Depends(require_permission(PermissionCode.PROVIDER_UPDATE)),
 ):
     provider = await svc.update_provider(provider_id, data)
     return ResponseSchema(data=ProviderRead.model_validate(provider))
@@ -55,6 +61,7 @@ async def update_provider(
 async def delete_provider(
     provider_id: int,
     svc: ProviderService = Depends(get_provider_service),
+    current_user: User = Depends(require_permission(PermissionCode.PROVIDER_DELETE)),
 ):
     await svc.delete_provider(provider_id)
     return ResponseSchema(message="删除成功")
@@ -64,6 +71,7 @@ async def delete_provider(
 async def test_connection(
     provider_id: int,
     svc: ProviderService = Depends(get_provider_service),
+    current_user: User = Depends(require_permission(PermissionCode.PROVIDER_TEST)),
 ):
     result = await svc.test_connection(provider_id)
     return ResponseSchema(data=result)

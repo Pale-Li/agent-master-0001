@@ -42,12 +42,16 @@ class AuthService:
         user.last_login = datetime.now()
         await self.user_repo.update(user)
 
-        # 4. 生成token: 强制必须 sub 是str
-        payload = {"sub": str(user.id), "username": user.username, "email": user.email}
+        # 4. 生成token: 强制必须 sub 是str，tv 为凭据版本快照（改密后旧 token 失效）
+        payload = {
+            "sub": str(user.id),
+            "username": user.username,
+            "email": user.email,
+            "tv": user.token_version,
+        }
 
         token = encode_jwt(payload)
-        logger.info(f"生成token: {token}")
-
-
+        # 仅记录脱敏后的登录审计信息，不输出明文 token / 密码
+        logger.info(f"用户登录成功: id={user.id}, username={user.username}")
 
         return TokenResponse(access_token=token)

@@ -2,9 +2,11 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.infra.database import get_db
 from src.core.base_schema import ResponseSchema, PageResult
-from src.core.deps import PageParams
+from src.core.deps import PageParams, require_permission
+from src.core.permissions import PermissionCode
 from src.modules.model.schema import ModelCreate, ModelUpdate, ModelRead
 from src.modules.model.service import ModelService
+from src.modules.user.model import User
 
 router = APIRouter(prefix="/models", tags=["模型管理"])
 
@@ -17,6 +19,7 @@ def get_model_service(db: AsyncSession = Depends(get_db)) -> ModelService:
 async def create_model(
     data: ModelCreate,
     svc: ModelService = Depends(get_model_service),
+    current_user: User = Depends(require_permission(PermissionCode.MODEL_CREATE)),
 ):
     result = await svc.create_model(data)
     return ResponseSchema(data=result)
@@ -27,6 +30,7 @@ async def list_models(
     params: PageParams = Depends(),
     provider_id: int | None = Query(None, description="按供应商筛选"),
     svc: ModelService = Depends(get_model_service),
+    current_user: User = Depends(require_permission(PermissionCode.MODEL_LIST)),
 ):
     page_result = await svc.list_models(params, provider_id)
     return ResponseSchema(data=page_result)
@@ -36,6 +40,7 @@ async def list_models(
 async def get_model(
     model_id: int,
     svc: ModelService = Depends(get_model_service),
+    current_user: User = Depends(require_permission(PermissionCode.MODEL_LIST)),
 ):
     result = await svc.get_model(model_id)
     return ResponseSchema(data=result)
@@ -46,6 +51,7 @@ async def update_model(
     model_id: int,
     data: ModelUpdate,
     svc: ModelService = Depends(get_model_service),
+    current_user: User = Depends(require_permission(PermissionCode.MODEL_UPDATE)),
 ):
     result = await svc.update_model(model_id, data)
     return ResponseSchema(data=result)
@@ -55,6 +61,7 @@ async def update_model(
 async def delete_model(
     model_id: int,
     svc: ModelService = Depends(get_model_service),
+    current_user: User = Depends(require_permission(PermissionCode.MODEL_DELETE)),
 ):
     await svc.delete_model(model_id)
     return ResponseSchema(message="删除成功")

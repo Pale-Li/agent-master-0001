@@ -1,7 +1,37 @@
+from sqlalchemy import event
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
 from src.core.config import get_settings
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 settings = get_settings()
+
+
+def _enable_sqlite_foreign_keys(dbapi_connection, connection_record) -> None:  # noqa: ANN001
+    """SQLite 每个新连接开启外键约束，使 ON DELETE CASCADE/SET NULL 生效。"""
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys=ON")
+    finally:
+        cursor.close()
+
+
+def enable_sqlite_foreign_keys(target_engine: AsyncEngine) -> None:
+    """为 SQLite 异步引擎注册 ``PRAGMA foreign_keys=ON`` 连接事件。
+
+    非 SQLite 引擎（如 MySQL）直接忽略；重复调用不会重复注册监听器，
+    便于测试中创建临时引擎时复用。
+    """
+    if target_engine.dialect.name != "sqlite":
+        return
+    sync_engine = target_engine.sync_engine
+    if not event.contains(sync_engine, "connect", _enable_sqlite_foreign_keys):
+        event.listen(sync_engine, "connect", _enable_sqlite_foreign_keys)
+
 
 # 1. 创建引擎(连接池)
 engine = create_async_engine(
@@ -14,6 +44,9 @@ engine = create_async_engine(
     pool_pre_ping=True, # 连接池在获取连接时，会先测试连接是否可用
 
 )
+
+# SQLite 默认不启用外键约束，需在连接建立时执行 PRAGMA foreign_keys=ON
+enable_sqlite_foreign_keys(engine)
 
 
 # 2. 创建会话工厂

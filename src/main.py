@@ -29,6 +29,8 @@ from contextlib import asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logger() # 配置日志组件
     settings = get_settings()
+    # 启动阶段再次校验 JWT 配置，生产环境使用默认/空密钥时拒绝启动
+    settings.validate_jwt_settings()
     logger.info(f"{settings.APP_NAME} 启动.. | 使用环境： {settings.APP_ENV}")
     # 应用启动时执行
     # 确保 MinIO 桶的存在
@@ -46,13 +48,24 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    # 生产环境必须使用安全配置的 JWT 密钥，否则拒绝启动
+    settings.validate_jwt_settings()
+
+    # 生产环境关闭内置文档路由
+    is_production = settings.is_production
+    docs_url = None if is_production else "/docs"
+    redoc_url = None if is_production else "/redoc"
+    openapi_url = None if is_production else "/openapi.json"
 
     # 创建应用
     # 注册生命周期管理器
-    app = FastAPI(title=settings.APP_NAME, 
+    app = FastAPI(title=settings.APP_NAME,
                   version="1.0.0",
                   debug=settings.APP_DEBUG,
                   lifespan=lifespan,
+                  docs_url=docs_url,
+                  redoc_url=redoc_url,
+                  openapi_url=openapi_url,
                   )
 
 
@@ -84,13 +97,13 @@ def create_app() -> FastAPI:
     app.include_router(tool_router, prefix="/api/v1")
     app.include_router(agent_router, prefix="/api/v1")
 
+    # 健康检查路由；能访问通即代表应用启动（位于根路径，不在 /api/v1 下）
+    @app.get("/health")
+    async def health_check():
+        # prometheus 规范约束，返回的 status 必须是 ok，代表健康
+        return {"status": "ok"}
+
     return app
 
 # 创建fastapi 应用
 app = create_app()
-
-# 健康检查路由； 能访问通，就代表应用启动
-@app.get("/health")
-async def root():
-    # prometheus 规范约束，返回的 status 必须是 ok，代表健康
-    return {"status": "ok"}

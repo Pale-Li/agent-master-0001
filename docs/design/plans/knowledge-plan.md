@@ -83,7 +83,7 @@
 规则：
 
 - 匿名访问全部返回业务 401；已登录但缺权限返回业务 403。
-- 上传文档：权限依赖解析出当前用户后，Service 仍需记录 `uploaded_by = str(当前用户 ID)`（沿用一期 `api.py` 的 `str(user.id)`）；不支持的文件类型（按一期 `allowed_mime` 白名单校验上传文件的 `content_type`（MIME 类型）：pdf、msword(doc)、docx、txt、markdown、html、csv、xls、xlsx；扩展名仅用于从 `file_name` 提取并写入 `file_type` 字段与展示，`doc/xls/xlsx` 也在一期支持范围内）返回业务错误 `code=43002`；缺少上传文件字段按 FastAPI 既有 `File(...)` 校验返回 422（V2 不改为统一业务外层，如需统一需列为显式变更）；一期未实现文件大小上限校验，V2 不新增 10MB 限制。
+- 上传文档：权限依赖解析出当前用户后，Service 仍需记录 `uploaded_by = str(当前用户 ID)`（沿用一期 `api.py` 的 `str(user.id)`）；不支持的文件类型（按一期 `allowed_mime` 白名单校验上传文件的 `content_type`（MIME 类型）：pdf、msword(doc)、docx、txt、markdown、html、csv、xls、xlsx；扩展名仅用于从 `file_name` 提取并写入 `file_type` 字段与展示，`doc/xls/xlsx` 也在一期支持范围内）返回业务错误 `code=43002`；缺少上传文件字段由全局 `RequestValidationError` 处理器统一返回 HTTP 200 + `code=400` 可读中文提示（2026-12-21 用户确认的显式 V2 变更：统一覆盖全部接口参数校验错误，不再保留一期默认 422）；一期未实现文件大小上限校验，V2 不新增 10MB 限制。
 - 目标知识库/文档/分段不存在，或资源不属于路径中的知识库（如 doc_id 不属于 kb_id）返回可读业务错误。
 - 检索测试请求 `{query, strategy, top_k, similarity_threshold}`：**一期 `KnowledgeService.retrieval_test` 为 TODO 占位实现，直接返回 `None`（响应 `data: null`）**。V2 只接入 `knowledge:test` 权限校验与参数校验，不实现检索算法、不改变业务返回行为；V2 验收不要求返回匹配结果或排序（实现检索能力属后续需求范围）。
 

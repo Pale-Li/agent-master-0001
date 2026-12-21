@@ -1,39 +1,59 @@
+"""JWT 签发与校验工具（配置驱动）。
+
+密钥、算法与有效期统一从 ``src.core.config.get_settings()`` 读取，
+源码中不保存任何密钥字面量，且不输出 token/payload 调试日志。
+"""
+
 from datetime import datetime, timedelta, timezone
+
 import jwt
-
-SECRET_KEY = "12af38e3ab85909849bfe0b89f89075d7677438a0f14c0304a46249ae513558d"
-ALGORITHM = "HS256"
-
-# 配置OAuth2 Bearer 模式
 from fastapi.security import OAuth2PasswordBearer
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+from src.core.config import get_settings
 
 
-# 编码JWT，创建一个令牌。登录成功后，把用户信息传递过来。 生成的令牌以后发给前端。
-# 前端每次请求都需要携带自己的授权令牌。
+class JwtVerifyError(Exception):
+    """JWT 校验失败异常，消息不包含 token 明文。"""
+
+
+# 配置 OAuth2 Bearer 模式；auto_error=False 以便由 get_current_user 统一返回业务 401
+oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl="/api/v1/auth/login",
+    auto_error=False,
+)
+
+
 def encode_jwt(payload: dict) -> str:
+    """签发 JWT，自动补充 ``exp``（按配置有效期）与 ``iat``。"""
+    settings = get_settings()
     payload_copy = payload.copy()
-    # 更新过期时间为30分钟后。注意使用 utc 时间
-    payload_copy["exp"] = datetime.now(timezone.utc) + timedelta(minutes=30)
-    payload_copy["iat"] = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    payload_copy["exp"] = now + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
+    payload_copy["iat"] = now
 
-    print(f"准备encode payload {payload_copy}")
-
-    token = jwt.encode(payload_copy, key =SECRET_KEY, algorithm=ALGORITHM)
-    print(f"生成完成的token: {token}")
+    token: str = jwt.encode(
+        payload_copy,
+        key=settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
     return token
 
 
-# 解码JWT，验证令牌的有效性。[从令牌中获取用户信息]
-# 每次请求到达后端时，从请求头中提取令牌，然后调用此函数验证令牌的有效性。
-# 返回 当时用户的信息（payload里面不要放敏感数据）
 def verify_jwt(token: str) -> dict:
+    """解码并校验 JWT，仅允许配置的算法；失败抛出 ``JwtVerifyError``。"""
+    settings = get_settings()
     try:
-        payload = jwt.decode(token, key=SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(
+            token,
+            key=settings.JWT_SECRET_KEY,
+            algorithms=[settings.JWT_ALGORITHM],
+        )
         return payload
-    except jwt.ExpiredSignatureError:
-        raise Exception("token已经过期")
-    except jwt.InvalidTokenError:
-        raise Exception("非法token")
-    except Exception as e:
-        raise Exception(f"token校验失败: {str(e)}")
+    except jwt.ExpiredSignatureError as exc:
+        raise JwtVerifyError("token 已过期") from exc
+    except jwt.InvalidAlgorithmError as exc:
+        raise JwtVerifyError("token 算法不合法") from exc
+    except jwt.InvalidTokenError as exc:
+        raise JwtVerifyError("非法 token") from exc
+    except Exception as exc:  # noqa: BLE001 - 统一收敛为可读校验失败
+        raise JwtVerifyError("token 校验失败") from exc

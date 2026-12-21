@@ -2,6 +2,7 @@ from sqlalchemy import Table, Column, BigInteger, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.core.base_model import Base, BaseModel
+from src.modules.permission.model import Permission  # noqa: F401 - 确保 ORM 注册表可解析 "Permission"
 
 # 角色权限关联表； 复合主键（role_id, permission_id）天然有防重复效果
 role_permissions = Table(

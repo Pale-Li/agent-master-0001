@@ -29,3 +29,32 @@ class UserWithRolesRead(BaseModel):
 
 class UserAssignRoles(BaseModel):
     role_ids: list[int]
+
+
+class RoleSummary(BaseModel):
+    """`/users/me` 返回的角色摘要（不含权限明细）。"""
+
+    id: int
+    code: str
+    name: str
+    model_config = {"from_attributes": True}
+
+
+class UserMeRead(BaseModel):
+    """当前登录用户信息，包含角色摘要与去重权限编码集合。"""
+
+    id: int
+    username: str
+    email: str
+    is_active: bool
+    is_superuser: bool
+    roles: list[RoleSummary] = []
+    permissions: list[str] = []
+    model_config = {"from_attributes": True}
+
+
+class ChangePasswordRequest(BaseModel):
+    """修改当前登录用户密码请求体。"""
+
+    old_password: str
+    new_password: str
