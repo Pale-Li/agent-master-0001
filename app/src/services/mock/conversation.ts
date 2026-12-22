@@ -1,4 +1,5 @@
-import type { Conversation, ConversationTurn, TraceStep, PaginatedResponse } from '../types/common';
+import type { Conversation, ConversationTurn, TraceStep } from '../types/conversation';
+import type { PaginatedResponse } from '../types/common';
 import { mockConversations, mockConversationTurns, mockTraceSteps } from './data/conversations';
 
 export const mockConversationService = {
@@ -20,7 +21,7 @@ export const mockConversationService = {
       filtered = filtered.filter(
         (c) =>
           c.agentName.toLowerCase().includes(search) ||
-          c.userName.toLowerCase().includes(search)
+          (c.userName ?? '').toLowerCase().includes(search)
       );
     }
 
@@ -79,10 +80,10 @@ export const mockConversationService = {
     } else {
       let text = `对话ID: ${conversation.id}\n`;
       text += `Agent: ${conversation.agentName}\n`;
-      text += `用户: ${conversation.userName}\n`;
+      text += `用户: ${conversation.userName ?? '未知'}\n`;
       text += `开始时间: ${conversation.startedAt}\n\n`;
-      
-      turns.forEach((turn, index) => {
+
+      turns.forEach((turn) => {
         text += `[${turn.role === 'user' ? '用户' : 'AI'}]: ${turn.content}\n\n`;
       });
       

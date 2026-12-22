@@ -1,178 +1,325 @@
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
+import { useEffect, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { RotateCcw, Send } from 'lucide-react'
+import { PageHeader } from '@/components/dawn/PageHeader'
+import { Panel } from '@/components/dawn/Panel'
+import { EmptyState } from '@/components/dawn/EmptyState'
+import { InfoBanner } from '@/components/dawn/InfoBanner'
+import { useToast } from '@/components/dawn/Toast'
+import { agentService } from '@/services/agent'
+import type { AgentRead } from '@/services/agent'
+import { AgentBackLink, StatusBadge } from './shared-ui'
+import { avatarText, modelLabel, useModels } from './shared'
+import { configToForm } from './config'
+
+interface ChatMessage {
+  id: number
+  role: 'assistant' | 'user'
+  content: string
+  meta?: string
+}
+
+function buildWelcome(agent: AgentRead | null): string {
+  const configured = agent ? configToForm(agent.config).welcome_message : ''
+  if (configured.trim()) return configured
+  return agent ? `你好，我是 ${agent.name}，请问有什么可以帮你？` : '你好，请问有什么可以帮你？'
+}
+
+function buildReply(question: string, agent: AgentRead | null): string {
+  const name = agent?.name ?? 'Agent'
+  if (question.includes('回滚')) {
+    return `进入「${name}」详情页的「版本历史」，找到希望恢复的版本，点击「回滚到此版本」并确认即可。回滚后配置会切换为该版本快照，Agent 状态会重置为已停用，需要重新启动。`
+  }
+  if (question.includes('创建') || question.includes('新建')) {
+    return '在「Agent 管理」中点击右上角的「新建 Agent」，填写名称并选择绑定模型，配置系统提示词；按需启用知识库检索与工具调用后保存，即可在详情页发布版本。'
+  }
+  return `（本地模拟回复）已收到你的问题：「${question}」。当前后端尚未提供 Agent 对话测试接口，因此这里无法返回真实模型回答。你仍可查看左侧配置，确认模型、温度以及知识库和工具开关是否符合预期。`
+}
 
 export default function AgentTest() {
-  const [messages, setMessages] = useState([
-    { role: "assistant", content: "你好！有什么可以帮助你的？" },
-  ]);
-  const [input, setInput] = useState("");
-  const [debugInfo] = useState({
-    steps: [
-      "1. 收到用户消息",
-      "2. 检索知识库(3条)",
-      "3. 拼接Prompt",
-      "4. 调用GPT-4",
-      "5. 返回结果",
-    ],
-    tokens: { input: 234, output: 89 },
-    latency: "1.2s",
-  });
+  const { id } = useParams<{ id: string }>()
+  const toast = useToast()
+  const models = useModels()
+
+  const [agent, setAgent] = useState<AgentRead | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [ragEnabled, setRagEnabled] = useState(false)
+  const [toolsEnabled, setToolsEnabled] = useState(false)
+  const [streamEnabled, setStreamEnabled] = useState(true)
+
+  const nextId = useRef(2)
+  const timerRef = useRef<number | null>(null)
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!id) return
+    let active = true
+    const loadAgent = async () => {
+      setLoading(true)
+      try {
+        const agentData = await agentService.getAgent(Number(id))
+        if (!active) return
+        setAgent(agentData)
+        const formConfig = configToForm(agentData.config)
+        setRagEnabled(formConfig.rag_enabled)
+        setToolsEnabled(formConfig.tools_enabled)
+        setMessages([
+          { id: 1, role: 'assistant', content: buildWelcome(agentData), meta: '欢迎语 · 模拟会话' },
+        ])
+        nextId.current = 2
+      } catch (error) {
+        console.error('加载 Agent 失败:', error)
+        toast('加载 Agent 配置失败，请稍后重试', 'warn')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    void loadAgent()
+    return () => {
+      active = false
+    }
+  }, [id, toast])
+
+  useEffect(() => {
+    const element = bodyRef.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [messages, sending])
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+    },
+    [],
+  )
 
   const handleSend = () => {
-    if (!input.trim()) return;
-    setMessages([...messages, { role: "user", content: input }]);
-    setTimeout(() => {
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: "这是一个测试响应..." },
-      ]);
-    }, 500);
-    setInput("");
-  };
+    const text = input.trim()
+    if (!text || sending) return
+    const userId = nextId.current++
+    setMessages((current) => [
+      ...current,
+      { id: userId, role: 'user', content: text },
+    ])
+    setInput('')
+    setSending(true)
+    timerRef.current = window.setTimeout(() => {
+      const replyId = nextId.current++
+      setMessages((current) => [
+        ...current,
+        {
+          id: replyId,
+          role: 'assistant',
+          content: buildReply(text, agent),
+          meta: '本地模拟 · 后端未提供测试接口',
+        },
+      ])
+      setSending(false)
+      timerRef.current = null
+    }, 420)
+  }
+
+  const handleClear = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    setSending(false)
+    setInput('')
+    nextId.current = 2
+    setMessages([
+      { id: 1, role: 'assistant', content: buildWelcome(agent), meta: '欢迎语 · 模拟会话' },
+    ])
+    toast('对话已清空')
+  }
+
+  if (loading) {
+    return (
+      <>
+        <AgentBackLink to={id ? `/agents/${id}` : '/agents'} label="返回 Agent 详情" />
+        <div className="panel">
+          <div className="panel-body muted">加载中…</div>
+        </div>
+      </>
+    )
+  }
+
+  if (!agent) {
+    return (
+      <>
+        <AgentBackLink to="/agents" label="返回 Agent 管理" />
+        <EmptyState
+          title="未找到 Agent"
+          description="该 Agent 可能已被删除，或当前账号没有访问权限。"
+        />
+      </>
+    )
+  }
+
+  const userCount = messages.filter((message) => message.role === 'user').length
+  const modelConfig = (agent.config?.model ?? {}) as Record<string, unknown>
+  const temperature = modelConfig.temperature ?? agent.config?.temperature ?? '-'
+  const assistantAvatar = avatarText(agent.name)
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">测试: 智能客服Agent</h1>
-          <p className="text-muted-foreground">实时测试和调试Agent</p>
-        </div>
-      </div>
+    <>
+      <AgentBackLink to={`/agents/${agent.id}`} label="返回 Agent 详情" />
+      <PageHeader
+        title="对话测试"
+        sub="使用当前 Agent 配置与知识库进行模拟对话，验证回答质量与引用来源。"
+        actions={
+          <button className="btn btn-ghost" type="button" onClick={handleClear}>
+            <RotateCcw className="icon" aria-hidden="true" />
+            <span>清空对话</span>
+          </button>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>对话窗口</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="h-[500px] overflow-y-auto space-y-4 p-4 border rounded-lg">
-              {messages.map((msg, idx) => (
-                <div
-                  key={idx}
-                  className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-[80%] p-3 rounded-lg ${
-                      msg.role === "user"
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted"
-                    }`}
-                  >
-                    {msg.content}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <Input
-                placeholder="输入消息..."
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyPress={(e) => e.key === "Enter" && handleSend()}
-              />
-              <Button onClick={handleSend}>发送</Button>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="chat-shell">
+        <aside className="sticky-side">
+          <Panel title="测试配置" sub="当前生效的会话参数">
+            <dl className="kv-list">
+              <div className="kv-row">
+                <dt>Agent</dt>
+                <dd>{agent.name}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>版本</dt>
+                <dd>
+                  <span className="code">{agent.version || '-'}</span>
+                </dd>
+              </div>
+              <div className="kv-row">
+                <dt>模型</dt>
+                <dd>{modelLabel(models, agent.model_id)}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>温度</dt>
+                <dd>{String(temperature)}</dd>
+              </div>
+            </dl>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>调试面板</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="reasoning">
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="reasoning">推理链路</TabsTrigger>
-                <TabsTrigger value="knowledge">知识检索</TabsTrigger>
-                <TabsTrigger value="tools">工具调用</TabsTrigger>
-                <TabsTrigger value="raw">原始响应</TabsTrigger>
-              </TabsList>
-              <TabsContent value="reasoning" className="space-y-4">
-                <div className="space-y-2">
-                  {debugInfo.steps.map((step, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <Badge variant="outline">{idx + 1}</Badge>
-                      <span>{step}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="pt-4 border-t space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-sm text-muted-foreground">Token:</span>
-                    <span className="text-sm">
-                      输入{debugInfo.tokens.input} 输出{debugInfo.tokens.output}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-muted-foreground">延迟:</span>
-                    <span className="text-sm">{debugInfo.latency}</span>
-                  </div>
-                </div>
-              </TabsContent>
-              <TabsContent value="knowledge">
-                <div className="space-y-2">
-                  <div className="p-3 border rounded-lg">
-                    <div className="flex justify-between mb-2">
-                      <span className="font-medium">产品手册v3.pdf</span>
-                      <Badge>0.95</Badge>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      辰光Agent平台支持多种大语言模型...
-                    </p>
-                  </div>
-                </div>
-              </TabsContent>
-              <TabsContent value="tools">
-                <p className="text-sm text-muted-foreground">未调用工具</p>
-              </TabsContent>
-              <TabsContent value="raw">
-                <pre className="text-xs bg-muted p-4 rounded-lg overflow-auto">
-                  {JSON.stringify({ response: "..." }, null, 2)}
-                </pre>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
+            <hr className="divider" />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>参数覆盖</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-4 gap-4">
-            <div className="space-y-2">
-              <Label>Temperature</Label>
-              <Input type="number" defaultValue="0.7" step="0.1" />
+            <div className="option-list">
+              <div className="option-row">
+                <span>启用知识库检索</span>
+                <button
+                  className="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked={ragEnabled}
+                  aria-label="启用知识库检索"
+                  onClick={() => setRagEnabled((value) => !value)}
+                />
+              </div>
+              <div className="option-row">
+                <span>启用工具调用</span>
+                <button
+                  className="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked={toolsEnabled}
+                  aria-label="启用工具调用"
+                  onClick={() => setToolsEnabled((value) => !value)}
+                />
+              </div>
+              <div className="option-row">
+                <span>流式输出</span>
+                <button
+                  className="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked={streamEnabled}
+                  aria-label="流式输出"
+                  onClick={() => setStreamEnabled((value) => !value)}
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>Top K</Label>
-              <Input type="number" defaultValue="5" />
+
+            <div className="mt-12">
+              <InfoBanner tone="warn">
+                当前后端未提供 Agent 测试对话接口，发送消息将返回本地模拟回复，仅用于验证界面交互。
+              </InfoBanner>
             </div>
-            <div className="space-y-2">
-              <Label>Model</Label>
-              <Select defaultValue="gpt-4">
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="gpt-4">GPT-4</SelectItem>
-                  <SelectItem value="gpt-3.5">GPT-3.5</SelectItem>
-                </SelectContent>
-              </Select>
+          </Panel>
+        </aside>
+
+        <section className="panel chat-panel" aria-label="对话测试">
+          <div className="chat-head">
+            <div className="inline">
+              <span className="cell-avatar">{assistantAvatar}</span>
+              <div>
+                <strong className="cell-main d-block">{agent.name}</strong>
+                <span className="hint">
+                  {agent.version || '-'}，{modelLabel(models, agent.model_id)}
+                </span>
+              </div>
+              <StatusBadge status={agent.status} />
             </div>
-            <div className="flex items-end">
-              <Button variant="outline">重置参数</Button>
-            </div>
+            <span className="chip chip--slate">已发送 {userCount} 轮测试</span>
           </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
+
+          <div className="chat-body" ref={bodyRef}>
+            {messages.map((message) => (
+              <div
+                key={message.id}
+                className={`msg${message.role === 'user' ? ' is-user' : ''}`}
+              >
+                <span className="msg-avatar">
+                  {message.role === 'user' ? '我' : assistantAvatar}
+                </span>
+                <div className="msg-bubble">
+                  <p style={{ whiteSpace: 'pre-line' }}>{message.content}</p>
+                  {message.meta ? (
+                    <div className="msg-meta">
+                      <span>{message.meta}</span>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+            {sending ? (
+              <div className="msg">
+                <span className="msg-avatar">{assistantAvatar}</span>
+                <div className="msg-bubble muted">正在生成模拟回复…</div>
+              </div>
+            ) : null}
+          </div>
+
+          <form
+            className="chat-composer"
+            onSubmit={(event) => {
+              event.preventDefault()
+              handleSend()
+            }}
+          >
+            <textarea
+              name="message"
+              placeholder="输入测试问题，按 Enter 发送，Shift + Enter 换行"
+              aria-label="测试问题"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault()
+                  handleSend()
+                }
+              }}
+            />
+            <button
+              className="chat-send"
+              type="submit"
+              aria-label="发送消息"
+              disabled={sending || !input.trim()}
+            >
+              <Send className="icon" aria-hidden="true" />
+            </button>
+          </form>
+        </section>
+      </div>
+    </>
+  )
 }

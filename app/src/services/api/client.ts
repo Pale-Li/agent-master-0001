@@ -1,10 +1,16 @@
 import { API_BASE } from '../config'
 
-// Token 管理
+// Token 管理（勾选“保持登录”写 localStorage，否则写 sessionStorage）
 export const tokenStorage = {
-  get: () => localStorage.getItem('access_token'),
-  set: (token: string) => localStorage.setItem('access_token', token),
-  remove: () => localStorage.removeItem('access_token'),
+  get: () => localStorage.getItem('access_token') ?? sessionStorage.getItem('access_token'),
+  set: (token: string, persistent = true) => {
+    tokenStorage.remove()
+    ;(persistent ? localStorage : sessionStorage).setItem('access_token', token)
+  },
+  remove: () => {
+    localStorage.removeItem('access_token')
+    sessionStorage.removeItem('access_token')
+  },
 }
 
 class ApiClient {
@@ -21,23 +27,33 @@ class ApiClient {
     return headers
   }
 
-  private async handleResponse<T>(res: Response): Promise<T> {
+  private async handleResponse<T>(res: Response, responseType: 'json' | 'blob' | 'text' = 'json'): Promise<T> {
     if (res.status === 401) {
       tokenStorage.remove()
       window.location.href = '/login'
       throw new Error('Unauthorized')
     }
     if (!res.ok) throw new Error(`API Error: ${res.status}`)
+    if (responseType === 'blob') return (await res.blob()) as T
+    if (responseType === 'text') return (await res.text()) as T
     const json = await res.json()
     // 业务错误码
+    if (json.code === 401) {
+      tokenStorage.remove()
+      if (window.location.pathname !== '/login') window.location.href = '/login'
+      throw new Error(json.message || '登录已失效')
+    }
     if (json.code !== undefined && json.code !== 200 && json.code !== 0) {
       throw new Error(json.message || '请求失败')
     }
     return json.data !== undefined ? json.data : json
   }
 
-  async get<T>(path: string, options?: { params?: Record<string, unknown> }): Promise<T> {
-    const url = new URL(`${this.baseUrl}${path}`)
+  async get<T>(
+    path: string,
+    options?: { params?: Record<string, unknown>; responseType?: 'json' | 'blob' | 'text' },
+  ): Promise<T> {
+    const url = new URL(`${this.baseUrl}${path}`, window.location.origin)
     if (options?.params) {
       Object.entries(options.params).forEach(([key, value]) => {
         if (value !== undefined && value !== null) {
@@ -46,7 +62,7 @@ class ApiClient {
       })
     }
     const res = await fetch(url.toString(), { headers: this.getHeaders() })
-    return this.handleResponse<T>(res)
+    return this.handleResponse<T>(res, options?.responseType)
   }
 
   async post<T>(path: string, body?: unknown): Promise<T> {

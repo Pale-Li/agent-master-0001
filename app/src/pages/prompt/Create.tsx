@@ -1,44 +1,58 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel,
-  AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
-  AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Plus, Trash2, Loader2, ArrowLeft, History } from 'lucide-react';
-import { promptService } from '@/services/prompt';
-import type { PromptVariableSchema } from '@/services/prompt';
+  FileText,
+  History,
+  ListTree,
+  Loader2,
+  Pencil,
+  Plus,
+  Save,
+  Trash2,
+  Upload,
+} from 'lucide-react'
+import { PageHeader } from '@/components/dawn/PageHeader'
+import { Panel } from '@/components/dawn/Panel'
+import { InfoBanner } from '@/components/dawn/InfoBanner'
+import { Modal } from '@/components/dawn/Modal'
+import { useToast } from '@/components/dawn/Toast'
+import { useAuth } from '@/context/AuthContext'
+import { promptService } from '@/services/prompt'
+import type { PromptVariableSchema } from '@/services/prompt'
 
 const CATEGORIES = [
-  { value: 'customer-service', label: '客服' },
-  { value: 'development', label: '开发' },
-  { value: 'marketing', label: '营销' },
-  { value: 'analysis', label: '分析' },
+  { value: 'customer-service', label: '客户服务' },
+  { value: 'development', label: '研发提效' },
+  { value: 'marketing', label: '内容创作' },
+  { value: 'analysis', label: '数据分析' },
   { value: 'sales', label: '销售' },
   { value: 'technical', label: '技术' },
   { value: 'content', label: '内容' },
   { value: 'general', label: '通用' },
   { value: 'other', label: '其他' },
-];
+]
 
-const DEFAULT_CONTENT = `# 角色设定\n你是{{company}}的专业助手。\n\n# 任务要求\n1. 友好专业\n2. 准确回答\n\n当前产品: {{product}}`;
+const VARIABLE_TYPES = ['string', 'number', 'boolean', 'text']
+
+const DEFAULT_CONTENT = `# 角色设定\n你是{{company}}的专业助手。\n\n# 任务要求\n1. 友好专业\n2. 准确回答\n\n当前产品: {{product}}`
+
+const EMPTY_VARIABLE: PromptVariableSchema = {
+  name: '',
+  type: 'string',
+  description: '',
+  required: true,
+}
 
 export default function PromptCreate() {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const isEdit = Boolean(id);
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { hasPermission } = useAuth()
+  const isEdit = Boolean(id)
 
-  const [pageLoading, setPageLoading] = useState(isEdit);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [pageLoading, setPageLoading] = useState(isEdit)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
   const [formData, setFormData] = useState({
     name: '',
@@ -47,385 +61,573 @@ export default function PromptCreate() {
     tags: [] as string[],
     content: DEFAULT_CONTENT,
     variables: [] as PromptVariableSchema[],
-  });
+  })
 
-  const [newTag, setNewTag] = useState('');
-  const [newVar, setNewVar] = useState<PromptVariableSchema>({
-    name: '', type: 'string', description: '', required: true,
-  });
+  const [newTag, setNewTag] = useState('')
+  const [newVar, setNewVar] = useState<PromptVariableSchema>(EMPTY_VARIABLE)
+  const [testValues, setTestValues] = useState<Record<string, string>>({})
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false)
+  const [changelog, setChangelog] = useState('')
 
-  // 发布确认弹窗
-  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
-  const [changelog, setChangelog] = useState('');
+  const canSave = isEdit ? hasPermission('prompt:update') : hasPermission('prompt:create')
+  const canPublish = hasPermission('prompt:publish')
 
-  // 测试变量填写值
-  const [testValues, setTestValues] = useState<Record<string, string>>({});
+  const loadPrompt = useCallback(async () => {
+    try {
+      setPageLoading(true)
+      setError('')
+      const prompt = await promptService.getPrompt(Number(id))
+      setFormData({
+        name: prompt.name,
+        description: prompt.description ?? '',
+        category: prompt.category,
+        tags: prompt.tags,
+        content: prompt.content,
+        variables: prompt.variables,
+      })
+    } catch {
+      setError('加载 Prompt 失败，请刷新重试')
+    } finally {
+      setPageLoading(false)
+    }
+  }, [id])
 
   useEffect(() => {
-    if (isEdit) loadPrompt();
-  }, [id]);
-
-  const loadPrompt = async () => {
-    try {
-      setPageLoading(true);
-      setError(null);
-      const p = await promptService.getPrompt(Number(id));
-      setFormData({
-        name: p.name,
-        description: p.description ?? '',
-        category: p.category,
-        tags: p.tags,
-        content: p.content,
-        variables: p.variables,
-      });
-    } catch {
-      setError('加载 Prompt 失败，请刷新重试');
-    } finally {
-      setPageLoading(false);
-    }
-  };
+    if (isEdit) void loadPrompt()
+  }, [isEdit, loadPrompt])
 
   const handleSaveDraft = async () => {
-    if (!formData.name.trim()) { setError('请填写名称'); return; }
-    try {
-      setSaving(true);
-      setError(null);
-      if (isEdit) {
-        await promptService.updatePrompt(Number(id), formData);
-      } else {
-        await promptService.createPrompt(formData);
-      }
-      navigate('/prompts');
-    } catch {
-      setError('保存失败，请重试');
-    } finally {
-      setSaving(false);
+    if (!formData.name.trim()) {
+      setError('请填写 Prompt 名称')
+      return
     }
-  };
+    try {
+      setSaving(true)
+      setError('')
+      const payload = {
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        category: formData.category,
+        tags: formData.tags,
+        content: formData.content,
+        variables: formData.variables,
+      }
+      if (isEdit) {
+        await promptService.updatePrompt(Number(id), payload)
+        toast('Prompt 已保存')
+      } else {
+        await promptService.createPrompt(payload)
+        toast('Prompt 已创建')
+      }
+      navigate('/prompts')
+    } catch {
+      setError('保存失败，请重试')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const handlePublish = async () => {
-    if (!formData.name.trim()) { setError('请填写名称'); return; }
+    if (!formData.name.trim()) {
+      setError('请填写 Prompt 名称')
+      setPublishDialogOpen(false)
+      return
+    }
     try {
-      setSaving(true);
-      setError(null);
-      let targetId = Number(id);
+      setSaving(true)
+      setError('')
+      let targetId = Number(id)
       if (!isEdit) {
-        const created = await promptService.createPrompt(formData);
-        targetId = created.id;
+        const created = await promptService.createPrompt({
+          name: formData.name.trim(),
+          description: formData.description.trim(),
+          category: formData.category,
+          tags: formData.tags,
+          content: formData.content,
+          variables: formData.variables,
+        })
+        targetId = created.id
       } else {
-        await promptService.updatePrompt(targetId, formData);
+        await promptService.updatePrompt(targetId, {
+          name: formData.name.trim(),
+          description: formData.description.trim(),
+          category: formData.category,
+          tags: formData.tags,
+          content: formData.content,
+          variables: formData.variables,
+        })
       }
-      await promptService.publishPrompt(targetId, changelog || undefined);
-      navigate('/prompts');
+      await promptService.publishPrompt(targetId, changelog.trim() || undefined)
+      toast('Prompt 已发布')
+      navigate('/prompts')
     } catch {
-      setError('发布失败，请重试');
+      setError('发布失败，请重试')
     } finally {
-      setSaving(false);
-      setPublishDialogOpen(false);
+      setSaving(false)
+      setPublishDialogOpen(false)
     }
-  };
+  }
 
-  // 标签
   const addTag = () => {
-    const tag = newTag.trim();
+    const tag = newTag.trim()
     if (tag && !formData.tags.includes(tag)) {
-      setFormData(f => ({ ...f, tags: [...f.tags, tag] }));
-      setNewTag('');
+      setFormData((current) => ({ ...current, tags: [...current.tags, tag] }))
+      setNewTag('')
     }
-  };
+  }
+
   const removeTag = (tag: string) =>
-    setFormData(f => ({ ...f, tags: f.tags.filter(t => t !== tag) }));
+    setFormData((current) => ({ ...current, tags: current.tags.filter((item) => item !== tag) }))
 
-  // 变量
   const addVariable = () => {
-    if (!newVar.name.trim() || !newVar.description.trim()) return;
-    if (formData.variables.some(v => v.name === newVar.name)) {
-      setError(`变量名 "${newVar.name}" 已存在`);
-      return;
+    if (!newVar.name.trim() || !newVar.description.trim()) {
+      setError('变量名与描述为必填项')
+      return
     }
-    setFormData(f => ({ ...f, variables: [...f.variables, { ...newVar }] }));
-    setNewVar({ name: '', type: 'string', description: '', required: true });
-  };
-  const removeVariable = (name: string) =>
-    setFormData(f => ({ ...f, variables: f.variables.filter(v => v.name !== name) }));
+    if (formData.variables.some((variable) => variable.name === newVar.name.trim())) {
+      setError(`变量名 "${newVar.name.trim()}" 已存在`)
+      return
+    }
+    setFormData((current) => ({
+      ...current,
+      variables: [...current.variables, { ...newVar, name: newVar.name.trim() }],
+    }))
+    setNewVar(EMPTY_VARIABLE)
+    setError('')
+  }
 
-  // 预览：用测试值替换，没有则用占位符
-  const previewContent = formData.content.replace(/\{\{(\w+)\}\}/g, (_, key) => {
-    if (testValues[key]) return testValues[key];
-    const v = formData.variables.find(v => v.name === key);
-    return v?.default_value ?? `[${key}]`;
-  });
+  const removeVariable = (name: string) =>
+    setFormData((current) => ({
+      ...current,
+      variables: current.variables.filter((variable) => variable.name !== name),
+    }))
+
+  const toggleRequired = (name: string) =>
+    setFormData((current) => ({
+      ...current,
+      variables: current.variables.map((variable) =>
+        variable.name === name ? { ...variable, required: !variable.required } : variable,
+      ),
+    }))
+
+  const previewContent =
+    formData.content.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
+      if (testValues[key]) return testValues[key]
+      const variable = formData.variables.find((item) => item.name === key)
+      return variable?.default_value ?? `[${key}]`
+    }) || '（内容为空）'
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    void handleSaveDraft()
+  }
 
   if (pageLoading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
+      <>
+        <PageHeader
+          back={{ label: '返回 Prompt 管理', href: '/prompts' }}
+          title={isEdit ? '编辑 Prompt' : '新建 Prompt'}
+          sub="编写提示词模板、定义变量并保存为可复用的 Prompt。"
+        />
+        <div className="panel">
+          <div className="panel-body muted">加载 Prompt 信息...</div>
+        </div>
+      </>
+    )
   }
 
   return (
-    <div className="flex flex-col h-full">
-      {/* 顶部栏 */}
-      <div className="flex items-center justify-between px-6 py-4 border-b bg-white shrink-0">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/prompts')}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <h1 className="text-xl font-bold">{isEdit ? '编辑 Prompt' : '创建 Prompt'}</h1>
-            <p className="text-xs text-muted-foreground">
-              {isEdit ? `ID: ${id} · 修改后需重新发布才能生效` : '配置 Prompt 模板和变量'}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {isEdit && (
-            <Button variant="ghost" size="sm" onClick={() => navigate(`/prompts/${id}/versions`)}>
-              <History className="h-4 w-4 mr-1" />版本历史
-            </Button>
-          )}
-          <Button variant="outline" disabled={saving} onClick={handleSaveDraft}>
-            {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-            保存草稿
-          </Button>
-          <Button disabled={saving} onClick={() => setPublishDialogOpen(true)}>
-            发布
-          </Button>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        back={{ label: '返回 Prompt 管理', href: '/prompts' }}
+        title={isEdit ? '编辑 Prompt' : '新建 Prompt'}
+        sub={
+          isEdit
+            ? `ID: ${id} · 修改后需重新发布才能生效`
+            : '编写提示词模板、定义变量并保存为可复用的 Prompt。'
+        }
+        actions={
+          <>
+            {isEdit ? (
+              <button className="btn btn-ghost" type="button" onClick={() => navigate(`/prompts/${id}/versions`)}>
+                <History className="icon" aria-hidden="true" />
+                <span>版本历史</span>
+              </button>
+            ) : null}
+            {canSave ? (
+              <button className="btn btn-ghost" type="button" disabled={saving} onClick={() => void handleSaveDraft()}>
+                {saving ? (
+                  <Loader2 className="icon" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
+                ) : (
+                  <Save className="icon" aria-hidden="true" />
+                )}
+                <span>保存草稿</span>
+              </button>
+            ) : null}
+            {canPublish ? (
+              <button className="btn btn-primary" type="button" disabled={saving} onClick={() => setPublishDialogOpen(true)}>
+                <Upload className="icon" aria-hidden="true" />
+                <span>发布</span>
+              </button>
+            ) : null}
+          </>
+        }
+      />
 
-      {/* 错误提示 */}
-      {error && (
-        <div className="mx-6 mt-3 px-4 py-2 bg-destructive/10 text-destructive text-sm rounded-md">
-          {error}
+      {error ? (
+        <div className="mb-14">
+          <InfoBanner tone="warn">{error}</InfoBanner>
         </div>
-      )}
+      ) : null}
 
-      {/* 两栏布局 */}
-      <div className="flex-1 overflow-hidden grid grid-cols-2 gap-0">
-        {/* 左：表单 */}
-        <div className="overflow-y-auto p-6 space-y-4 border-r">
-          {/* 基本信息 */}
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-base">基本信息</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>名称 <span className="text-destructive">*</span></Label>
-                <Input
-                  value={formData.name}
-                  onChange={e => setFormData(f => ({ ...f, name: e.target.value }))}
-                  placeholder="客服对话模板"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>描述</Label>
-                <Input
-                  value={formData.description}
-                  onChange={e => setFormData(f => ({ ...f, description: e.target.value }))}
-                  placeholder="简要描述此 Prompt 的用途"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>分类</Label>
-                <Select value={formData.category} onValueChange={v => setFormData(f => ({ ...f, category: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {CATEGORIES.map(c => (
-                      <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>标签</Label>
-                <div className="flex flex-wrap gap-1.5 mb-1.5">
-                  {formData.tags.map(tag => (
-                    <Badge
-                      key={tag}
-                      variant="secondary"
-                      className="cursor-pointer gap-1"
-                      onClick={() => removeTag(tag)}
+      <div className="form-layout">
+        <form className="panel" onSubmit={handleSubmit}>
+          <div className="panel-body pt-18">
+            <section className="form-section">
+              <h3 className="form-section-title">
+                <FileText className="icon" aria-hidden="true" />
+                基础信息
+              </h3>
+              <div className="form-grid">
+                <div className="field-row">
+                  <div className="field">
+                    <label className="label" htmlFor="prompt-name">
+                      Prompt 名称<span className="req">*</span>
+                    </label>
+                    <input
+                      className="input"
+                      id="prompt-name"
+                      type="text"
+                      value={formData.name}
+                      onChange={(event) => setFormData((current) => ({ ...current, name: event.target.value }))}
+                      placeholder="如 智能客服助手"
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="label" htmlFor="prompt-category">
+                      分类
+                    </label>
+                    <select
+                      className="select"
+                      id="prompt-category"
+                      value={formData.category}
+                      onChange={(event) =>
+                        setFormData((current) => ({ ...current, category: event.target.value }))
+                      }
                     >
-                      {tag} <span className="text-muted-foreground">×</span>
-                    </Badge>
-                  ))}
+                      {CATEGORIES.map((category) => (
+                        <option key={category.value} value={category.value}>
+                          {category.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <Input
-                    value={newTag}
-                    onChange={e => setNewTag(e.target.value)}
-                    placeholder="输入标签后回车"
-                    onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addTag())}
+                <div className="field">
+                  <span className="label">标签</span>
+                  <div className="inline flex-wrap gap-6">
+                    {formData.tags.map((tag) => (
+                      <button
+                        key={tag}
+                        className="tag"
+                        type="button"
+                        onClick={() => removeTag(tag)}
+                        title="点击移除标签"
+                      >
+                        {tag} ×
+                      </button>
+                    ))}
+                    <input
+                      className="input"
+                      style={{ width: 170, height: 32 }}
+                      value={newTag}
+                      onChange={(event) => setNewTag(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          addTag()
+                        }
+                      }}
+                      placeholder="输入标签"
+                      aria-label="新标签"
+                    />
+                    <button className="btn btn-ghost btn-sm" type="button" onClick={addTag}>
+                      <Plus className="icon" aria-hidden="true" />
+                      <span>添加标签</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="field">
+                  <label className="label" htmlFor="prompt-desc">
+                    描述
+                  </label>
+                  <input
+                    className="input"
+                    id="prompt-desc"
+                    type="text"
+                    value={formData.description}
+                    onChange={(event) =>
+                      setFormData((current) => ({ ...current, description: event.target.value }))
+                    }
+                    placeholder="简要描述此 Prompt 的用途"
                   />
-                  <Button type="button" variant="outline" size="sm" onClick={addTag}>
-                    <Plus className="h-4 w-4" />
-                  </Button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </section>
 
-          {/* Prompt 内容 */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Prompt 内容</CardTitle>
-              <p className="text-xs text-muted-foreground">使用 {'{{变量名}}'} 插入变量</p>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                value={formData.content}
-                onChange={e => setFormData(f => ({ ...f, content: e.target.value }))}
-                className="min-h-[200px] font-mono text-sm resize-y"
-                placeholder="在此输入 Prompt 内容..."
-              />
-            </CardContent>
-          </Card>
+            <section className="form-section">
+              <h3 className="form-section-title">
+                <Pencil className="icon" aria-hidden="true" />
+                Prompt 正文
+              </h3>
+              <div className="field">
+                <label className="label" htmlFor="prompt-content">
+                  正文内容<span className="req">*</span>
+                </label>
+                <textarea
+                  className="textarea"
+                  id="prompt-content"
+                  rows={7}
+                  value={formData.content}
+                  onChange={(event) => setFormData((current) => ({ ...current, content: event.target.value }))}
+                  placeholder="在此输入 Prompt 内容..."
+                />
+                <p className="hint">
+                  使用双花括号引用变量，例如 <span className="code">{'{{question}}'}</span>
+                  ；变量名需与下方定义保持一致。
+                </p>
+              </div>
+            </section>
 
-          {/* 变量定义 */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">变量定义</CardTitle>
-              <p className="text-xs text-muted-foreground">定义 Prompt 中使用的 {'{{变量}}'}</p>
-            </CardHeader>
-            <CardContent className="space-y-3">
+            <section className="form-section">
+              <h3 className="form-section-title">
+                <ListTree className="icon" aria-hidden="true" />
+                变量定义
+              </h3>
+              <div className="table-wrap table-box">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>变量名</th>
+                      <th>类型</th>
+                      <th>描述</th>
+                      <th>必填</th>
+                      <th className="actions-cell">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {formData.variables.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="muted">
+                          暂无变量，使用下方表单添加。
+                        </td>
+                      </tr>
+                    ) : (
+                      formData.variables.map((variable) => (
+                        <tr key={variable.name}>
+                          <td>
+                            <span className="code">{`{{${variable.name}}}`}</span>
+                          </td>
+                          <td>{variable.type}</td>
+                          <td>{variable.description}</td>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={variable.required}
+                              onChange={() => toggleRequired(variable.name)}
+                              aria-label={`${variable.name} 必填`}
+                            />
+                          </td>
+                          <td className="actions-cell">
+                            <div className="row-actions">
+                              <button
+                                className="icon-btn danger"
+                                type="button"
+                                aria-label={`删除 ${variable.name} 变量`}
+                                onClick={() => removeVariable(variable.name)}
+                              >
+                                <Trash2 className="icon" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div
+                className="mt-12"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(90px, 1.1fr) 120px minmax(140px, 1.7fr) auto auto',
+                  gap: 10,
+                  alignItems: 'center',
+                }}
+              >
+                <input
+                  className="input"
+                  placeholder="变量名"
+                  value={newVar.name}
+                  onChange={(event) => setNewVar((current) => ({ ...current, name: event.target.value }))}
+                  aria-label="新变量名"
+                />
+                <select
+                  className="select"
+                  value={newVar.type}
+                  onChange={(event) => setNewVar((current) => ({ ...current, type: event.target.value }))}
+                  aria-label="变量类型"
+                >
+                  {VARIABLE_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="input"
+                  placeholder="变量描述（必填）"
+                  value={newVar.description}
+                  onChange={(event) =>
+                    setNewVar((current) => ({ ...current, description: event.target.value }))
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      addVariable()
+                    }
+                  }}
+                  aria-label="变量描述"
+                />
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={newVar.required}
+                    onChange={(event) =>
+                      setNewVar((current) => ({ ...current, required: event.target.checked }))
+                    }
+                  />
+                  必填
+                </label>
+                <button className="btn btn-ghost btn-sm" type="button" onClick={addVariable}>
+                  <Plus className="icon" aria-hidden="true" />
+                  <span>添加变量</span>
+                </button>
+              </div>
+            </section>
+
+            <div className="form-actions">
+              <button className="btn btn-ghost" type="button" onClick={() => navigate('/prompts')}>
+                取消
+              </button>
+              <button className="btn btn-primary" type="submit" disabled={saving || !canSave}>
+                <Save className="icon" aria-hidden="true" />
+                <span>{saving ? '保存中...' : '保存 Prompt'}</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <aside className="sticky-side">
+          <Panel title="变量与预览" sub={`已定义 ${formData.variables.length} 个变量`}>
+            <div className="inline flex-wrap gap-6 mb-10">
               {formData.variables.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-2">暂无变量</p>
+                <span className="hint">尚未定义变量</span>
               ) : (
-                <div className="space-y-2">
-                  {formData.variables.map(v => (
-                    <div key={v.name} className="flex items-center gap-2 p-2.5 border rounded-md text-sm bg-muted/30">
-                      <code className="font-mono font-medium text-primary">{`{{${v.name}}}`}</code>
-                      <Badge variant="outline" className="text-xs">{v.type}</Badge>
-                      {v.required && <Badge variant="outline" className="text-xs text-orange-600 border-orange-300">必填</Badge>}
-                      <span className="text-muted-foreground flex-1 truncate">{v.description}</span>
-                      <Button variant="ghost" size="sm" onClick={() => removeVariable(v.name)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                formData.variables.map((variable) => (
+                  <span key={variable.name} className="chip chip--mono">
+                    {`{{${variable.name}}}`}
+                  </span>
+                ))
+              )}
+            </div>
+            <div className="prompt-quote">{previewContent}</div>
+            <p className="hint mt-10">预览中的变量值仅用于示意，实际调用时由运行时传入。</p>
+
+            {formData.variables.length > 0 ? (
+              <>
+                <div className="divider" />
+                <div className="stack-sm">
+                  {formData.variables.map((variable) => (
+                    <div className="field" key={variable.name}>
+                      <label className="label" htmlFor={`test-value-${variable.name}`}>
+                        <span className="code">{`{{${variable.name}}}`}</span>
+                        <span className="hint"> — {variable.description}</span>
+                        {variable.required ? <span className="req">*</span> : null}
+                      </label>
+                      {variable.type === 'text' ? (
+                        <textarea
+                          className="textarea"
+                          id={`test-value-${variable.name}`}
+                          rows={2}
+                          value={testValues[variable.name] ?? ''}
+                          onChange={(event) =>
+                            setTestValues((current) => ({ ...current, [variable.name]: event.target.value }))
+                          }
+                          placeholder={variable.default_value ?? `输入 ${variable.name}`}
+                        />
+                      ) : (
+                        <input
+                          className="input"
+                          id={`test-value-${variable.name}`}
+                          value={testValues[variable.name] ?? ''}
+                          onChange={(event) =>
+                            setTestValues((current) => ({ ...current, [variable.name]: event.target.value }))
+                          }
+                          placeholder={variable.default_value ?? `输入 ${variable.name}`}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
-              )}
-              {/* 新增变量行 */}
-              <div className="grid grid-cols-12 gap-2 pt-1">
-                <Input
-                  className="col-span-3"
-                  placeholder="变量名"
-                  value={newVar.name}
-                  onChange={e => setNewVar(v => ({ ...v, name: e.target.value }))}
-                />
-                <Select value={newVar.type} onValueChange={v => setNewVar(nv => ({ ...nv, type: v }))}>
-                  <SelectTrigger className="col-span-3"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="string">string</SelectItem>
-                    <SelectItem value="number">number</SelectItem>
-                    <SelectItem value="boolean">boolean</SelectItem>
-                    <SelectItem value="text">text</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Input
-                  className="col-span-5"
-                  placeholder="描述（必填）"
-                  value={newVar.description}
-                  onChange={e => setNewVar(v => ({ ...v, description: e.target.value }))}
-                  onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addVariable())}
-                />
-                <Button type="button" variant="outline" className="col-span-1" onClick={addVariable}>
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </>
+            ) : null}
+          </Panel>
 
-        {/* 右：预览 & 测试 */}
-        <div className="overflow-y-auto p-6">
-          <Card className="h-full flex flex-col">
-            <CardHeader className="pb-3 shrink-0">
-              <CardTitle className="text-base">预览 / 测试</CardTitle>
-            </CardHeader>
-            <CardContent className="flex-1 min-h-0">
-              <Tabs defaultValue="preview" className="h-full flex flex-col">
-                <TabsList className="grid w-full grid-cols-2 shrink-0">
-                  <TabsTrigger value="preview">渲染预览</TabsTrigger>
-                  <TabsTrigger value="test">填写变量</TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="preview" className="flex-1 overflow-y-auto mt-3">
-                  <div className="p-4 border rounded-lg bg-muted/50 min-h-[200px]">
-                    <pre className="text-sm whitespace-pre-wrap leading-relaxed">{previewContent || '（内容为空）'}</pre>
-                  </div>
-                  {formData.variables.length > 0 && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      提示：在「填写变量」标签页输入测试值，预览将实时更新
-                    </p>
-                  )}
-                </TabsContent>
-
-                <TabsContent value="test" className="space-y-3 mt-3 overflow-y-auto">
-                  {formData.variables.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">
-                      在左侧「变量定义」中添加变量后，可在此填写测试值
-                    </p>
-                  ) : (
-                    formData.variables.map(v => (
-                      <div key={v.name} className="space-y-1.5">
-                        <Label className="flex items-center gap-1.5">
-                          <code className="text-xs font-mono text-primary">{`{{${v.name}}}`}</code>
-                          <span className="text-muted-foreground text-xs">— {v.description}</span>
-                          {v.required && <span className="text-destructive text-xs">*</span>}
-                        </Label>
-                        {v.type === 'text' ? (
-                          <Textarea
-                            placeholder={v.default_value ?? `输入 ${v.name}`}
-                            value={testValues[v.name] ?? ''}
-                            onChange={e => setTestValues(tv => ({ ...tv, [v.name]: e.target.value }))}
-                            className="text-sm"
-                            rows={3}
-                          />
-                        ) : (
-                          <Input
-                            placeholder={v.default_value ?? `输入 ${v.name}`}
-                            value={testValues[v.name] ?? ''}
-                            onChange={e => setTestValues(tv => ({ ...tv, [v.name]: e.target.value }))}
-                          />
-                        )}
-                      </div>
-                    ))
-                  )}
-                </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
-        </div>
+          <Panel title="发布说明">
+            <InfoBanner>
+              新建的 Prompt 初始版本为 <span className="code">v0.1</span>，状态为草稿；首次发布时按平台规则生成版本快照并更新当前版本号。
+            </InfoBanner>
+          </Panel>
+        </aside>
       </div>
 
-      {/* 发布确认弹窗 */}
-      <AlertDialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>发布 Prompt</AlertDialogTitle>
-            <AlertDialogDescription>
-              发布后将生成新版本，已关联此 Prompt 的 Agent 将使用新版本内容。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="px-6 pb-2 space-y-1.5">
-            <Label>变更说明（可选）</Label>
-            <Input
-              placeholder="描述本次修改内容，如：优化回复语气"
-              value={changelog}
-              onChange={e => setChangelog(e.target.value)}
-            />
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction onClick={handlePublish} disabled={saving}>
-              {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-              确认发布
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
-  );
+      <Modal
+        open={publishDialogOpen}
+        onClose={() => setPublishDialogOpen(false)}
+        title="发布 Prompt 新版本"
+        sub="发布后会生成新的版本快照并更新 Prompt 的当前版本号。"
+        footer={
+          <>
+            <button className="btn btn-ghost" type="button" onClick={() => setPublishDialogOpen(false)}>
+              取消
+            </button>
+            <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void handlePublish()}>
+              <Upload className="icon" aria-hidden="true" />
+              <span>{saving ? '发布中...' : '确认发布'}</span>
+            </button>
+          </>
+        }
+      >
+        <div className="field">
+          <label className="label" htmlFor="prompt-changelog">
+            变更说明（可选）
+          </label>
+          <textarea
+            className="textarea"
+            id="prompt-changelog"
+            rows={4}
+            value={changelog}
+            onChange={(event) => setChangelog(event.target.value)}
+            placeholder="描述本次修改内容，如：优化回复语气"
+          />
+        </div>
+        <InfoBanner>
+          发布后将生成一份新的版本快照并设为当前版本，历史版本继续保留，可用于回滚；使用该 Prompt 的 Agent 配置不受影响。
+        </InfoBanner>
+      </Modal>
+    </>
+  )
 }

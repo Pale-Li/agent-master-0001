@@ -1,192 +1,309 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Edit, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { toolService } from '@/services/tool';
-import type { ToolRead } from '@/services/tool';
-import Pagination from '@/components/Pagination';
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Loader2, Pencil, Play, Plus, Power, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { PageHeader } from '@/components/dawn/PageHeader'
+import { Panel } from '@/components/dawn/Panel'
+import { Pagination } from '@/components/dawn/Pagination'
+import { EmptyState } from '@/components/dawn/EmptyState'
+import { Modal } from '@/components/dawn/Modal'
+import { InfoBanner } from '@/components/dawn/InfoBanner'
+import { useToast } from '@/components/dawn/Toast'
+import { useAuth } from '@/context/AuthContext'
+import { toolService, type ToolRead } from '@/services/tool'
+import { ToolStatusBadge, percent, toolTypeLabel } from './shared'
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 8
+
+const STATUS_FILTERS = [
+  { value: 'all', label: '全部' },
+  { value: 'enabled', label: '已启用' },
+  { value: 'disabled', label: '已禁用' },
+  { value: 'error', label: '异常' },
+]
 
 export default function ToolList() {
-  const navigate = useNavigate();
-  const [tools, setTools] = useState<ToolRead[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [toolToDelete, setToolToDelete] = useState<number | null>(null);
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { hasPermission } = useAuth()
 
-  useEffect(() => { setPage(1); }, [search]);
-  useEffect(() => { loadTools(); }, [page, search]);
+  const [tools, setTools] = useState<ToolRead[]>([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [togglingId, setTogglingId] = useState<number | null>(null)
 
-  const loadTools = async () => {
+  const [deleteTarget, setDeleteTarget] = useState<ToolRead | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const canCreate = hasPermission('tool:create')
+  const canUpdate = hasPermission('tool:update')
+  const canDelete = hasPermission('tool:delete')
+
+  useEffect(() => {
+    setPage(1)
+  }, [search])
+
+  useEffect(() => {
+    void loadTools()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, search])
+
+  async function loadTools() {
     try {
-      setLoading(true);
-      const res = await toolService.getTools({ page, page_size: PAGE_SIZE, keyword: search || undefined });
-      setTools(res.items);
-      setTotal(res.total);
+      setLoading(true)
+      const res = await toolService.getTools({
+        page,
+        page_size: PAGE_SIZE,
+        keyword: search.trim() || undefined,
+      })
+      setTools(res.items)
+      setTotal(res.total)
     } catch (error) {
-      console.error('加载工具列表失败:', error);
+      console.error('加载工具列表失败:', error)
+      toast('加载工具列表失败', 'warn')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
-  const handleToggle = async (tool: ToolRead) => {
+  async function handleToggle(tool: ToolRead) {
     try {
+      setTogglingId(tool.id)
       if (tool.status === 'enabled') {
-        await toolService.disableTool(tool.id);
+        await toolService.disableTool(tool.id)
+        toast(`已禁用工具 ${tool.name}`)
       } else {
-        await toolService.enableTool(tool.id);
+        await toolService.enableTool(tool.id)
+        toast(`已启用工具 ${tool.name}`)
       }
-      loadTools();
+      await loadTools()
     } catch (error) {
-      console.error('切换状态失败:', error);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!toolToDelete) return;
-    try {
-      await toolService.deleteTool(toolToDelete);
-      loadTools();
-    } catch (error) {
-      console.error('删除失败:', error);
+      console.error('切换工具状态失败:', error)
+      toast('切换工具状态失败', 'warn')
     } finally {
-      setDeleteDialogOpen(false);
-      setToolToDelete(null);
+      setTogglingId(null)
     }
-  };
+  }
 
-  const getStatusBadge = (status: string) => {
-    const map: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' }> = {
-      enabled: { label: '启用', variant: 'default' },
-      disabled: { label: '停用', variant: 'secondary' },
-      error: { label: '错误', variant: 'destructive' },
-    };
-    const cfg = map[status] || { label: status, variant: 'secondary' as const };
-    return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
-  };
+  async function handleDelete() {
+    if (!deleteTarget) return
+    try {
+      setDeleting(true)
+      await toolService.deleteTool(deleteTarget.id)
+      toast('工具已删除')
+      setDeleteTarget(null)
+      if (tools.length === 1 && page > 1) {
+        setPage(page - 1)
+      } else {
+        await loadTools()
+      }
+    } catch (error) {
+      console.error('删除工具失败:', error)
+      toast('删除工具失败', 'warn')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
-  const getTypeLabel = (type: string) => {
-    const labels: Record<string, string> = { builtin: '内置', http_api: 'HTTP API', custom_function: '自定义函数' };
-    return labels[type] || type;
-  };
-
-  const enabledCount = tools.filter(t => t.status === 'enabled').length;
-  const avgSuccessRate = tools.length > 0 ? tools.reduce((sum, t) => sum + t.success_rate, 0) / tools.length : 0;
+  const visibleTools = statusFilter === 'all' ? tools : tools.filter((tool) => tool.status === statusFilter)
+  const enabledCount = tools.filter((tool) => tool.status === 'enabled').length
+  const callSum = tools.reduce((sum, tool) => sum + tool.call_count_7d, 0)
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">工具管理</h1>
-          <p className="text-muted-foreground mt-1">管理Agent可用的工具和函数</p>
-        </div>
-        <Button onClick={() => navigate('/tools/create')}>
-          <Plus className="h-4 w-4 mr-2" />创建工具
-        </Button>
-      </div>
+    <>
+      <PageHeader
+        title="工具管理"
+        sub="管理内置工具、HTTP API 与自定义函数工具，为 Agent 提供外部能力调用。"
+        actions={
+          canCreate ? (
+            <button className="btn btn-primary" type="button" onClick={() => navigate('/tools/create')}>
+              <Plus className="icon" aria-hidden="true" />
+              <span>注册工具</span>
+            </button>
+          ) : null
+        }
+      />
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm font-medium">工具总数</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{total}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm font-medium">启用工具</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold text-green-600">{enabledCount}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm font-medium">总调用次数(7天)</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{tools.reduce((sum, t) => sum + t.call_count_7d, 0).toLocaleString()}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm font-medium">平均成功率</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{avgSuccessRate.toFixed(1)}%</div></CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="搜索工具名称..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+      <Panel
+        title="全部工具"
+        sub={`共 ${total} 个工具，当前页 ${enabledCount} 个已启用，近 7 日累计调用 ${callSum.toLocaleString()} 次`}
+        tools={
+          <button
+            className="btn btn-ghost btn-sm"
+            type="button"
+            onClick={() => {
+              void loadTools()
+              toast('工具统计已刷新')
+            }}
+          >
+            <RefreshCw className="icon" aria-hidden="true" />
+            <span>刷新</span>
+          </button>
+        }
+        bodyClassName="mb-14"
+      >
+        <div className="toolbar">
+          <div className="toolbar-left">
+            <label className="search-field">
+              <Search className="icon" aria-hidden="true" />
+              <input
+                type="search"
+                placeholder="搜索工具名称或描述"
+                aria-label="搜索工具"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <div className="segmented">
+              {STATUS_FILTERS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className={statusFilter === item.value ? 'is-active' : undefined}
+                  onClick={() => setStatusFilter(item.value)}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>工具名称</TableHead>
-                <TableHead>类型</TableHead>
-                <TableHead>调用次数(7天)</TableHead>
-                <TableHead>成功率</TableHead>
-                <TableHead>平均延迟</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow><TableCell colSpan={7} className="text-center">加载中...</TableCell></TableRow>
-              ) : tools.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="text-center">暂无数据</TableCell></TableRow>
-              ) : tools.map((tool) => (
-                <TableRow key={tool.id}>
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">{tool.name}</div>
-                      <div className="text-sm text-muted-foreground">{tool.description}</div>
-                    </div>
-                  </TableCell>
-                  <TableCell><Badge variant="outline">{getTypeLabel(tool.type)}</Badge></TableCell>
-                  <TableCell>{tool.call_count_7d.toLocaleString()}</TableCell>
-                  <TableCell>{tool.success_rate.toFixed(1)}%</TableCell>
-                  <TableCell>{tool.avg_latency}ms</TableCell>
-                  <TableCell>{getStatusBadge(tool.status)}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => handleToggle(tool)} title={tool.status === 'enabled' ? '停用' : '启用'}>
-                        {tool.status === 'enabled' ? <ToggleRight className="h-4 w-4 text-green-600" /> : <ToggleLeft className="h-4 w-4" />}
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => navigate(`/tools/${tool.id}/edit`)}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => { setToolToDelete(tool.id); setDeleteDialogOpen(true); }}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <Pagination page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />
-        </CardContent>
-      </Card>
+          <div className="toolbar-right">
+            <span className="hint">调用统计为近 7 天数据</span>
+          </div>
+        </div>
+      </Panel>
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除</AlertDialogTitle>
-            <AlertDialogDescription>确定要删除这个工具吗？此操作无法撤销。</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600 text-white hover:bg-red-700">删除</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
-  );
+      {loading ? (
+        <div className="empty-state">
+          <Loader2 className="icon icon-lg" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
+          <strong>正在加载工具…</strong>
+        </div>
+      ) : visibleTools.length === 0 ? (
+        <EmptyState
+          title={search || statusFilter !== 'all' ? '没有匹配的工具' : '暂无工具'}
+          description={
+            search || statusFilter !== 'all'
+              ? '调整搜索关键词或状态筛选后重试。'
+              : '注册第一个工具，即可在 Agent 编排中调用。'
+          }
+          action={
+            canCreate ? (
+              <button className="btn btn-primary btn-sm" type="button" onClick={() => navigate('/tools/create')}>
+                <Plus className="icon" aria-hidden="true" />
+                <span>注册工具</span>
+              </button>
+            ) : null
+          }
+        />
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>工具</th>
+                <th>类型</th>
+                <th>状态</th>
+                <th>近 7 日调用</th>
+                <th>成功率</th>
+                <th>平均延迟</th>
+                <th className="actions-cell">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleTools.map((tool) => (
+                <tr key={tool.id}>
+                  <td>
+                    <div className="cell-title">
+                      <span className="cell-avatar">{(tool.name || '工').charAt(0).toUpperCase()}</span>
+                      <div>
+                        <Link className="cell-main" to={`/tools/${tool.id}`}>
+                          {tool.name}
+                        </Link>
+                        <div className="cell-sub">{tool.description || '未填写描述'}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className="chip chip--slate">{toolTypeLabel(tool.type)}</span>
+                  </td>
+                  <td>
+                    <ToolStatusBadge status={tool.status} />
+                  </td>
+                  <td>{tool.call_count_7d.toLocaleString()}</td>
+                  <td>{percent(tool.success_rate)}</td>
+                  <td>{tool.avg_latency}ms</td>
+                  <td className="actions-cell">
+                    <div className="row-actions">
+                      <Link className="icon-btn" to={`/tools/${tool.id}`} title="详情与测试">
+                        <Play className="icon" aria-hidden="true" />
+                      </Link>
+                      {canUpdate ? (
+                        <Link className="icon-btn" to={`/tools/${tool.id}/edit`} title="编辑工具">
+                          <Pencil className="icon" aria-hidden="true" />
+                        </Link>
+                      ) : null}
+                      {canUpdate ? (
+                        <button
+                          className="icon-btn"
+                          type="button"
+                          title={tool.status === 'enabled' ? '禁用' : '启用'}
+                          disabled={togglingId === tool.id}
+                          onClick={() => void handleToggle(tool)}
+                        >
+                          {togglingId === tool.id ? (
+                            <Loader2
+                              className="icon"
+                              style={{ animation: 'spin 0.9s linear infinite' }}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Power className="icon" aria-hidden="true" />
+                          )}
+                        </button>
+                      ) : null}
+                      {canDelete ? (
+                        <button
+                          className="icon-btn danger"
+                          type="button"
+                          title="删除"
+                          onClick={() => setDeleteTarget(tool)}
+                        >
+                          <Trash2 className="icon" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Pagination page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} />
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="删除工具？"
+        sub="删除后不可恢复，请谨慎操作"
+        footer={
+          <>
+            <button className="btn btn-ghost" type="button" onClick={() => setDeleteTarget(null)}>
+              取消
+            </button>
+            <button className="btn btn-warn" type="button" disabled={deleting} onClick={() => void handleDelete()}>
+              {deleting ? '删除中…' : '确认删除'}
+            </button>
+          </>
+        }
+      >
+        <InfoBanner tone="warn">
+          删除工具后，Agent 配置中对该工具的逻辑引用将失效。当前目标：<strong>{deleteTarget?.name}</strong>。
+        </InfoBanner>
+      </Modal>
+    </>
+  )
 }

@@ -1,0 +1,88 @@
+/* React 应用接入设计系统时的少量覆盖，dawn.css 保持与设计稿一致 */
+html,
+body,
+#root {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+
+body {
+  background: var(--canvas);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.auth-shell {
+  min-height: 100vh;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.modal-backdrop,
+.drawer-backdrop {
+  animation: dawn-fade-in 0.16s ease;
+}
+
+.modal-card,
+.drawer-panel {
+  animation: dawn-rise-in 0.18s ease;
+}
+
+@keyframes dawn-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dawn-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .drawer-backdrop,
+  .modal-card,
+  .drawer-panel {
+    animation: none;
+  }
+}
+
+.info-banner.teal {
+  background: var(--teal-soft);
+  border-color: #bfe5df;
+  color: var(--teal);
+}
+
+.info-banner.teal .icon {
+  color: var(--teal);
+}
+
+.status-pill.is-warn {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.status-pill.is-warn i {
+  background: var(--amber);
+  box-shadow: 0 0 0 3px rgba(169, 106, 18, 0.16);
+}

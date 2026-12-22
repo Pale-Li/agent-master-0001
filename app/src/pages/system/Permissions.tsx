@@ -1,275 +1,454 @@
-import { useState, useEffect, useCallback } from 'react'
-import { Search, Plus, Edit, Trash2, ShieldAlert } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import Pagination from '@/components/Pagination'
+  BookOpen,
+  Bot,
+  Boxes,
+  Check,
+  Cpu,
+  FileText,
+  KeyRound,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Server,
+  ShieldCheck,
+  Trash2,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
+import { PageHeader } from '@/components/dawn/PageHeader'
+import { Panel } from '@/components/dawn/Panel'
+import { EmptyState } from '@/components/dawn/EmptyState'
+import { InfoBanner } from '@/components/dawn/InfoBanner'
+import { Modal } from '@/components/dawn/Modal'
+import { useToast } from '@/components/dawn/Toast'
+import { useAuth } from '@/context/AuthContext'
 import { USE_MOCK } from '@/services/config'
 import { apiSystemService } from '@/services/api/system'
 import type { BackendPermission } from '@/services/api/system'
-import { mockSystemService } from '@/services/mock/system'
+import { ALL_PERMISSION_CODES, PERMISSION_GROUPS } from '@/config/permissions'
 
-const PAGE_SIZE = 5
-
-// 从 code 推断模块标签，如 agent:read → agent
-function getModuleTag(code: string) {
-  const module = code.split(':')[0] || code
-  const labels: Record<string, string> = {
-    agent: 'Agent', model: '模型', prompt: 'Prompt', knowledge: '知识库',
-    tool: '工具', conversation: '对话', analytics: '统计', system: '系统',
-  }
-  return labels[module] || module
+const RESOURCE_ICONS: Record<string, LucideIcon> = {
+  user: Users,
+  role: ShieldCheck,
+  permission: KeyRound,
+  provider: Server,
+  model: Cpu,
+  prompt: FileText,
+  knowledge: BookOpen,
+  tool: Wrench,
+  agent: Bot,
 }
 
-const MODULE_COLORS: Record<string, string> = {
-  agent: 'bg-blue-100 text-blue-700',
-  model: 'bg-purple-100 text-purple-700',
-  prompt: 'bg-yellow-100 text-yellow-700',
-  knowledge: 'bg-green-100 text-green-700',
-  tool: 'bg-orange-100 text-orange-700',
-  conversation: 'bg-pink-100 text-pink-700',
-  analytics: 'bg-cyan-100 text-cyan-700',
-  system: 'bg-red-100 text-red-700',
+function resourceIcon(resource: string): LucideIcon {
+  return RESOURCE_ICONS[resource] ?? Boxes
 }
 
-function ModuleBadge({ code }: { code: string }) {
-  const module = code.split(':')[0] || code
-  const cls = MODULE_COLORS[module] || 'bg-gray-100 text-gray-700'
-  return <span className={`px-2 py-0.5 rounded text-xs font-medium ${cls}`}>{getModuleTag(code)}</span>
+function resourceOf(code: string): string {
+  return code.split(':')[0] || code
 }
 
-// ---- 创建/编辑权限弹窗 ----
-function PermissionFormDialog({ open, perm, onClose, onSaved }: {
-  open: boolean; perm?: BackendPermission | null; onClose: () => void; onSaved: () => void
-}) {
+function errText(err: unknown): string {
+  return err instanceof Error && err.message ? err.message : '操作失败，请稍后重试'
+}
+
+interface PermissionFormModalProps {
+  open: boolean
+  permission: BackendPermission | null
+  onClose: () => void
+  onSaved: () => void
+}
+
+function PermissionFormModal({ open, permission, onClose, onSaved }: PermissionFormModalProps) {
+  const toast = useToast()
   const [form, setForm] = useState({ code: '', name: '', description: '' })
-  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (open) {
-      setForm({ code: perm?.code || '', name: perm?.name || '', description: perm?.description || '' })
+      setForm({
+        code: permission?.code ?? '',
+        name: permission?.name ?? '',
+        description: permission?.description ?? '',
+      })
       setError('')
     }
-  }, [open, perm])
+  }, [open, permission])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!form.code || !form.name) { setError('请填写权限编码和名称'); return }
-    setLoading(true); setError('')
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!permission && !/^[a-z]+:[a-z]+$/i.test(form.code.trim())) {
+      setError('权限编码须为 资源:操作，例如 agent:create')
+      return
+    }
+    if (!form.name.trim()) {
+      setError('请填写权限名称')
+      return
+    }
+    setSaving(true)
+    setError('')
     try {
-      if (USE_MOCK) {
-        if (perm) await mockSystemService.updatePermission(String(perm.id), { name: form.name, description: form.description || undefined })
-        else await mockSystemService.createPermission({ code: form.code, name: form.name, description: form.description || undefined })
+      if (permission) {
+        await apiSystemService.updatePermission(permission.id, {
+          name: form.name.trim(),
+          description: form.description.trim() || undefined,
+        })
+        toast('权限已更新')
       } else {
-        if (perm) await apiSystemService.updatePermission(perm.id, { name: form.name, description: form.description || undefined })
-        else await apiSystemService.createPermission({ code: form.code, name: form.name, description: form.description || undefined })
+        await apiSystemService.createPermission({
+          code: form.code.trim(),
+          name: form.name.trim(),
+          description: form.description.trim() || undefined,
+        })
+        toast('权限已创建')
       }
-      onSaved(); onClose()
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : '操作失败')
-    } finally { setLoading(false) }
+      onSaved()
+      onClose()
+    } catch (err) {
+      setError(errText(err))
+    } finally {
+      setSaving(false)
+    }
   }
 
-  if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <Card className="w-full max-w-md shadow-2xl">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldAlert className="h-5 w-5" />
-            {perm ? '编辑权限' : '创建权限'}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1">
-              <Label>权限编码</Label>
-              <Input value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))}
-                placeholder="如: agent:read（模块:操作）" disabled={loading || !!perm} />
-              <p className="text-xs text-muted-foreground">格式建议：模块:操作，如 agent:read、model:create</p>
-            </div>
-            <div className="space-y-1">
-              <Label>权限名称</Label>
-              <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                placeholder="如: Agent查看" disabled={loading} />
-            </div>
-            <div className="space-y-1">
-              <Label>描述</Label>
-              <Input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                placeholder="可选，说明该权限的用途" disabled={loading} />
-            </div>
-            {error && <p className="text-sm text-red-500">{error}</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={onClose} disabled={loading}>取消</Button>
-              <Button type="submit" disabled={loading}>{loading ? '保存中...' : '保存'}</Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={permission ? '编辑权限' : '创建权限'}
+      sub={permission ? '权限编码创建后不可修改，仅可修改名称与描述' : '编码须为 资源:操作，操作需为统一动词之一，禁止通配符'}
+      footer={
+        <>
+          <button className="btn btn-ghost" type="button" onClick={onClose} disabled={saving}>
+            取消
+          </button>
+          <button className="btn btn-primary" type="submit" form="permission-form" disabled={saving}>
+            <Check className="icon" aria-hidden="true" />
+            <span>{saving ? '保存中...' : permission ? '保存修改' : '创建权限'}</span>
+          </button>
+        </>
+      }
+    >
+      <form id="permission-form" className="form-grid" onSubmit={handleSubmit}>
+        <div className="field">
+          <label className="label" htmlFor="permission-code">
+            权限编码{permission ? null : <span className="req">*</span>}
+          </label>
+          <input
+            className="input"
+            id="permission-code"
+            type="text"
+            placeholder="如 agent:create"
+            value={form.code}
+            onChange={(event) => setForm((current) => ({ ...current, code: event.target.value }))}
+            disabled={saving || Boolean(permission)}
+          />
+          <p className="hint">统一动词：list / create / update / delete / assign / publish / operate / upload / test</p>
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="permission-name">
+            权限名称<span className="req">*</span>
+          </label>
+          <input
+            className="input"
+            id="permission-name"
+            type="text"
+            placeholder="如 创建 Agent"
+            value={form.name}
+            onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+            disabled={saving}
+          />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="permission-desc">
+            描述
+          </label>
+          <input
+            className="input"
+            id="permission-desc"
+            type="text"
+            placeholder="可选"
+            value={form.description}
+            onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
+            disabled={saving}
+          />
+        </div>
+        {error ? <p className="hint" style={{ color: 'var(--amber)' }}>{error}</p> : null}
+      </form>
+    </Modal>
   )
 }
 
-// ---- 主页面 ----
+interface DeletePermissionModalProps {
+  open: boolean
+  target: BackendPermission | null
+  onClose: () => void
+  onDeleted: () => void
+}
+
+function DeletePermissionModal({ open, target, onClose, onDeleted }: DeletePermissionModalProps) {
+  const toast = useToast()
+  const [deleting, setDeleting] = useState(false)
+
+  const handleDelete = async () => {
+    if (!target) return
+    setDeleting(true)
+    try {
+      await apiSystemService.deletePermission(target.id)
+      toast('权限已删除')
+      onDeleted()
+      onClose()
+    } catch (err) {
+      toast(errText(err), 'warn')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="删除权限？"
+      sub={target ? `即将删除权限「${target.code}」` : undefined}
+      footer={
+        <>
+          <button className="btn btn-ghost" type="button" onClick={onClose} disabled={deleting}>
+            取消
+          </button>
+          <button className="btn btn-warn" type="button" onClick={handleDelete} disabled={deleting}>
+            {deleting ? '删除中...' : '确认删除'}
+          </button>
+        </>
+      }
+    >
+      <InfoBanner tone="warn">
+        删除权限后，所有角色与该权限的关联会自动解除；若被后端拒绝，将展示可读的业务错误提示。
+      </InfoBanner>
+    </Modal>
+  )
+}
+
 export default function SystemPermissions() {
-  const [perms, setPerms] = useState<BackendPermission[]>([])
-  const [total, setTotal] = useState(0)
+  const { hasPermission } = useAuth()
+  const toast = useToast()
+
+  const [permissions, setPermissions] = useState<BackendPermission[]>([])
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const [keyword, setKeyword] = useState('')
 
   const [formOpen, setFormOpen] = useState(false)
-  const [editPerm, setEditPerm] = useState<BackendPermission | null>(null)
-  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState<BackendPermission | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<BackendPermission | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      if (USE_MOCK) {
-        const res = await mockSystemService.getPermissionsPaged({ page, pageSize: PAGE_SIZE, keyword: search || undefined })
-        setPerms(res.data as BackendPermission[])
-        setTotal(res.total)
-      } else {
-        const res = await apiSystemService.searchPermissions({ page, page_size: PAGE_SIZE, keyword: search || undefined })
-        setPerms(res.items)
-        setTotal(res.total)
-      }
-    } catch (err) { console.error(err) }
-    finally { setLoading(false) }
-  }, [page, search])
+      const list = await apiSystemService.getPermissions()
+      setPermissions(list)
+    } catch (err) {
+      toast(errText(err), 'warn')
+    } finally {
+      setLoading(false)
+    }
+  }, [toast])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    void load()
+  }, [load])
 
-  const handleSearch = (v: string) => { setSearch(v); setPage(1) }
+  const filtered = useMemo(() => {
+    const query = keyword.trim().toLowerCase()
+    if (!query) return permissions
+    return permissions.filter((permission) =>
+      permission.code.toLowerCase().includes(query)
+      || permission.name.toLowerCase().includes(query)
+      || (permission.description ?? '').toLowerCase().includes(query),
+    )
+  }, [permissions, keyword])
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return
-    try {
-      if (USE_MOCK) await mockSystemService.deletePermission(String(deleteTarget.id))
-      else await apiSystemService.deletePermission(deleteTarget.id)
-      load()
-    } catch (err) { console.error(err) }
-    finally { setDeleteOpen(false); setDeleteTarget(null) }
+  const groups = useMemo(() => {
+    const knownResources = new Set(PERMISSION_GROUPS.map((group) => group.resource))
+    const extraResources = Array.from(new Set(filtered.map((permission) => resourceOf(permission.code))))
+      .filter((resource) => !knownResources.has(resource))
+    const definitions = [
+      ...PERMISSION_GROUPS.map((group) => ({ resource: group.resource, label: group.label })),
+      ...extraResources.map((resource) => ({ resource, label: resource })),
+    ]
+    return definitions
+      .map((definition) => ({
+        ...definition,
+        items: filtered.filter((permission) => resourceOf(permission.code) === definition.resource),
+      }))
+      .filter((group) => group.items.length > 0)
+  }, [filtered])
+
+  const canCreate = hasPermission('permission:create')
+  const canUpdate = hasPermission('permission:update')
+  const canDelete = hasPermission('permission:delete')
+
+  const openCreate = () => {
+    setEditTarget(null)
+    setFormOpen(true)
   }
 
-  // 统计各模块权限数
-  const moduleStats = perms.reduce<Record<string, number>>((acc, p) => {
-    const m = p.code.split(':')[0] || 'other'
-    acc[m] = (acc[m] || 0) + 1
-    return acc
-  }, {})
+  const openEdit = (permission: BackendPermission) => {
+    setEditTarget(permission)
+    setFormOpen(true)
+  }
+
+  const subText = keyword.trim()
+    ? `匹配 ${filtered.length} 项权限，分布于 ${groups.length} 个资源域`
+    : `按资源域分组展示，共 ${groups.length} 个资源域、${permissions.length} 项权限`
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">权限管理</h1>
-          <p className="text-muted-foreground mt-1">管理系统权限项，分配给角色使用</p>
-        </div>
-        <Button onClick={() => { setEditPerm(null); setFormOpen(true) }}>
-          <Plus className="h-4 w-4 mr-2" />创建权限
-        </Button>
-      </div>
+    <div>
+      {USE_MOCK ? (
+        <InfoBanner tone="warn">
+          当前为 mock 模式，用户/角色/权限页面需要真实后端，请设置 VITE_USE_MOCK=false。
+        </InfoBanner>
+      ) : null}
+      <PageHeader
+        title="权限管理"
+        sub="管理系统权限项，编码格式为 资源:操作，创建后不可修改。种子基线共 44 项权限。"
+        actions={
+          canCreate ? (
+            <button className="btn btn-primary" type="button" onClick={openCreate}>
+              <Plus className="icon" aria-hidden="true" />
+              <span>创建权限</span>
+            </button>
+          ) : undefined
+        }
+      />
 
-      {/* 统计卡片 */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">权限总数</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{total}</div></CardContent>
-        </Card>
-        {Object.entries(moduleStats).slice(0, 3).map(([mod, count]) => (
-          <Card key={mod}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{getModuleTag(mod + ':x')} 模块</CardTitle>
-            </CardHeader>
-            <CardContent><div className="text-2xl font-bold">{count}</div></CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <Card>
-        <CardHeader>
-          <div className="relative max-w-sm">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="搜索权限编码、名称..." value={search}
-              onChange={e => handleSearch(e.target.value)} className="pl-9" />
+      <Panel
+        title="权限矩阵"
+        sub={subText}
+        tools={
+          <button className="btn btn-ghost btn-sm" type="button" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className="icon" aria-hidden="true" />
+            <span>刷新</span>
+          </button>
+        }
+      >
+        <div className="toolbar mb-14">
+          <div className="toolbar-left">
+            <label className="search-field">
+              <Search className="icon" aria-hidden="true" />
+              <input
+                type="search"
+                placeholder="搜索权限编码、名称或说明"
+                aria-label="搜索权限"
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+              />
+            </label>
           </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16">ID</TableHead>
-                <TableHead className="w-24">模块</TableHead>
-                <TableHead>权限编码</TableHead>
-                <TableHead>权限名称</TableHead>
-                <TableHead>描述</TableHead>
-                <TableHead className="w-24">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">加载中...</TableCell></TableRow>
-              ) : perms.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">暂无数据</TableCell></TableRow>
-              ) : perms.map(p => (
-                <TableRow key={p.id}>
-                  <TableCell className="text-muted-foreground text-sm">{p.id}</TableCell>
-                  <TableCell><ModuleBadge code={p.code} /></TableCell>
-                  <TableCell>
-                    <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{p.code}</code>
-                  </TableCell>
-                  <TableCell className="font-medium">{p.name}</TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{p.description || '-'}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="sm" title="编辑"
-                        onClick={() => { setEditPerm(p); setFormOpen(true) }}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" title="删除"
-                        onClick={() => { setDeleteTarget(p); setDeleteOpen(true) }}>
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <Pagination page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />
-        </CardContent>
-      </Card>
+          <div className="toolbar-right">
+            <span className="hint">超级管理员自动拥有权限表中的全部权限</span>
+          </div>
+        </div>
 
-      <PermissionFormDialog open={formOpen} perm={editPerm}
-        onClose={() => setFormOpen(false)} onSaved={load} />
+        {groups.length > 0 ? (
+          <div className="module-strip">
+            {groups.map((group) => (
+              <span className="chip chip--azure" key={group.resource}>
+                {group.label} {group.items.length} 项
+              </span>
+            ))}
+          </div>
+        ) : null}
 
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定要删除权限「{deleteTarget?.name}（{deleteTarget?.code}）」吗？
-              删除后已分配该权限的角色将失去对应访问能力，此操作无法撤销。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600 text-white hover:bg-red-700">删除</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        {loading ? (
+          <div className="empty-state"><strong>加载中…</strong></div>
+        ) : groups.length === 0 ? (
+          <EmptyState
+            title="暂无权限"
+            description={keyword.trim() ? '没有匹配的权限，换个关键词试试。' : '当前还没有权限项。'}
+            action={
+              canCreate ? (
+                <button className="btn btn-primary btn-sm" type="button" onClick={openCreate}>
+                  <Plus className="icon" aria-hidden="true" />
+                  <span>创建权限</span>
+                </button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className="permission-matrix">
+            {groups.map((group) => {
+              const Icon = resourceIcon(group.resource)
+              return (
+                <section className="perm-group" key={group.resource}>
+                  <div className="perm-group-head">
+                    <span className="perm-group-title">
+                      <Icon className="icon" aria-hidden="true" />
+                      {group.label}
+                    </span>
+                    <span className="perm-group-count">{group.items.length} 项</span>
+                  </div>
+                  <div className="perm-rows">
+                    {group.items.map((permission) => (
+                      <div className="perm-row" key={permission.id}>
+                        <span
+                          className="perm-row-main"
+                          style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
+                        >
+                          <span className="inline">
+                            <code>{permission.code}</code>
+                            <span className="perm-name">{permission.name}</span>
+                          </span>
+                          <span className="hint">{permission.description || '—'}</span>
+                        </span>
+                        <span className="perm-row-actions">
+                          {canUpdate ? (
+                            <button
+                              className="icon-btn"
+                              type="button"
+                              title="编辑权限"
+                              aria-label={`编辑 ${permission.code}`}
+                              onClick={() => openEdit(permission)}
+                            >
+                              <Pencil className="icon" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                          {canDelete && !ALL_PERMISSION_CODES.includes(permission.code) ? (
+                            <button
+                              className="icon-btn danger"
+                              type="button"
+                              title="删除权限"
+                              aria-label={`删除 ${permission.code}`}
+                              onClick={() => setDeleteTarget(permission)}
+                            >
+                              <Trash2 className="icon" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+        )}
+      </Panel>
+
+      <PermissionFormModal
+        open={formOpen}
+        permission={editTarget}
+        onClose={() => setFormOpen(false)}
+        onSaved={() => void load()}
+      />
+      <DeletePermissionModal
+        open={deleteTarget !== null}
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={() => void load()}
+      />
     </div>
   )
 }

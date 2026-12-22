@@ -18,6 +18,22 @@ export interface CaptchaResponse {
   image: string // base64
 }
 
+export interface CurrentUserRole {
+  id: number
+  code: string
+  name: string
+}
+
+export interface CurrentUser {
+  id: number
+  username: string
+  email: string
+  is_active: boolean
+  is_superuser: boolean
+  roles: CurrentUserRole[]
+  permissions: string[]
+}
+
 const RAW_BASE = API_BASE
 
 async function rawPost<T>(path: string, body: unknown): Promise<T> {
@@ -47,10 +63,27 @@ export const apiAuthService = {
     return rawGet<CaptchaResponse>('/captcha')
   },
 
-  async login(data: LoginRequest): Promise<TokenResponse> {
+  async login(data: LoginRequest, persistent = true): Promise<TokenResponse> {
     const result = await rawPost<TokenResponse>('/auth/login', data)
-    tokenStorage.set(result.access_token)
+    tokenStorage.set(result.access_token, persistent)
     return result
+  },
+
+  async getMe(): Promise<CurrentUser> {
+    const token = tokenStorage.get()
+    if (!token) throw new Error('未登录')
+    const res = await fetch(`${RAW_BASE}/users/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    const json = await res.json()
+    if (res.status === 401 || json.code === 401) {
+      tokenStorage.remove()
+      throw new Error('登录已失效，请重新登录')
+    }
+    if (!res.ok || (json.code !== undefined && json.code !== 200 && json.code !== 0)) {
+      throw new Error(json.message || '获取当前用户信息失败')
+    }
+    return (json.data !== undefined ? json.data : json) as CurrentUser
   },
 
   logout() {

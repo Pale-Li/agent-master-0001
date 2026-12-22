@@ -1,206 +1,345 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { toolService } from '@/services/tool';
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Check, Loader2, Wrench } from 'lucide-react'
+import { PageHeader } from '@/components/dawn/PageHeader'
+import { Panel } from '@/components/dawn/Panel'
+import { InfoBanner } from '@/components/dawn/InfoBanner'
+import { useToast } from '@/components/dawn/Toast'
+import { useAuth } from '@/context/AuthContext'
+import { toolService } from '@/services/tool'
 
-interface ToolParameter {
-  name: string; type: string; required: boolean; description: string;
+const DEFAULT_CONFIG = `{
+  "method": "GET",
+  "url": "",
+  "headers": {},
+  "timeout": 10000
+}`
+
+const DEFAULT_FUNCTION = `{
+  "name": "",
+  "description": "",
+  "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  }
+}`
+
+interface ParsedJson {
+  data: Record<string, unknown> | null
+  error: string | null
+}
+
+function parseJson(text: string): ParsedJson {
+  if (!text.trim()) return { data: null, error: null }
+  try {
+    const parsed = JSON.parse(text)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return { data: null, error: 'JSON 顶层必须为对象' }
+    }
+    return { data: parsed as Record<string, unknown>, error: null }
+  } catch (error) {
+    return { data: null, error: error instanceof Error ? error.message : 'JSON 解析失败' }
+  }
 }
 
 export default function ToolCreate() {
-  const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '', description: '', type: 'api',
-    config: { method: 'GET', url: '', headers: {} as Record<string, string>, timeout: 10000 },
-    parameters: [] as ToolParameter[],
-  });
-  const [newHeader, setNewHeader] = useState({ key: '', value: '' });
-  const [newParam, setNewParam] = useState<ToolParameter>({ name: '', type: 'string', required: true, description: '' });
+  const navigate = useNavigate()
+  const { id } = useParams<{ id: string }>()
+  const isEdit = Boolean(id)
+  const toast = useToast()
+  const { hasPermission } = useAuth()
+  const canCreate = hasPermission('tool:create')
+  const canUpdate = hasPermission('tool:update')
+  const canSave = isEdit ? canUpdate : canCreate
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [type, setType] = useState('http_api')
+  const [configText, setConfigText] = useState(DEFAULT_CONFIG)
+  const [functionText, setFunctionText] = useState(DEFAULT_FUNCTION)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!id) return
+    let active = true
+    toolService
+      .getTool(Number(id))
+      .then((tool) => {
+        if (!active) return
+        setName(tool.name)
+        setDescription(tool.description ?? "")
+        setType(tool.type)
+        setConfigText(JSON.stringify(tool.config ?? {}, null, 2))
+        setFunctionText(JSON.stringify(tool.function_definition ?? {}, null, 2))
+      })
+      .catch(() => toast("加载工具失败，请稍后重试", "warn"))
+    return () => {
+      active = false
+    }
+  }, [id, toast])
+
+  const configParsed = useMemo(() => parseJson(configText), [configText])
+  const functionParsed = useMemo(() => parseJson(functionText), [functionText])
+
+  const definition = functionParsed.data ?? {}
+  const parameters = (definition.parameters ?? {}) as {
+    properties?: Record<string, { type?: string; description?: string }>
+    required?: string[]
+  }
+  const propertyEntries = Object.entries(parameters.properties ?? {})
+  const requiredList = parameters.required ?? []
+  const requiredEntries = propertyEntries.filter(([key]) => requiredList.includes(key))
+  const optionalEntries = propertyEntries.filter(([key]) => !requiredList.includes(key))
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!name.trim()) {
+      toast('工具名称不能为空', 'warn')
+      return
+    }
+    if (configParsed.error) {
+      toast('工具配置 JSON 格式不正确', 'warn')
+      return
+    }
+    if (functionParsed.error) {
+      toast('Function Calling 定义 JSON 格式不正确', 'warn')
+      return
+    }
     try {
-      setLoading(true);
-      const function_definition = {
-        name: formData.name.toLowerCase().replace(/\s+/g, '_'),
-        description: formData.description,
-        parameters: {
-          type: 'object',
-          properties: formData.parameters.reduce((acc, p) => { acc[p.name] = { type: p.type, description: p.description }; return acc; }, {} as Record<string, any>),
-          required: formData.parameters.filter((p) => p.required).map((p) => p.name),
-        },
-      };
-      await toolService.createTool({ name: formData.name, description: formData.description, type: formData.type, config: formData.config, function_definition });
-      navigate('/tools');
+      setLoading(true)
+      const functionDefinition: Record<string, unknown> = { ...(functionParsed.data ?? {}) }
+      if (!functionDefinition.name) {
+        functionDefinition.name = name.trim().toLowerCase().replace(/\s+/g, '_')
+      }
+      if (!functionDefinition.description) {
+        functionDefinition.description = description.trim()
+      }
+      const payload = {
+        name: name.trim(),
+        description: description.trim() || undefined,
+        type,
+        config: configParsed.data ?? {},
+        function_definition: functionDefinition,
+      }
+      if (isEdit) {
+        await toolService.updateTool(Number(id), payload)
+        toast('工具已更新')
+        navigate(`/tools/${id}`)
+      } else {
+        const created = await toolService.createTool(payload)
+        toast('工具已创建')
+        navigate(`/tools/${created.id}`)
+      }
     } catch (error) {
-      console.error('创建工具失败:', error);
+      console.error(isEdit ? '更新工具失败:' : '创建工具失败:', error)
+      toast(isEdit ? '更新工具失败' : '创建工具失败', 'warn')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
-
-  const addHeader = () => {
-    if (newHeader.key && newHeader.value) {
-      setFormData({ ...formData, config: { ...formData.config, headers: { ...formData.config.headers, [newHeader.key]: newHeader.value } } });
-      setNewHeader({ key: '', value: '' });
-    }
-  };
-
-  const removeHeader = (key: string) => {
-    const { [key]: _, ...rest } = formData.config.headers;
-    setFormData({ ...formData, config: { ...formData.config, headers: rest } });
-  };
-
-  const addParameter = () => {
-    if (newParam.name && newParam.description) {
-      setFormData({ ...formData, parameters: [...formData.parameters, { ...newParam }] });
-      setNewParam({ name: '', type: 'string', required: true, description: '' });
-    }
-  };
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col h-full">
-      {/* header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b bg-white shrink-0">
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/tools')}>
-            <ArrowLeft className="h-4 w-4 mr-1" />返回
-          </Button>
-          <div>
-            <h1 className="text-xl font-bold">注册工具</h1>
-            <p className="text-xs text-muted-foreground">配置新的工具供 Agent 调用</p>
+    <>
+      <Link className="back-link" to="/tools">
+        <span aria-hidden="true">←</span>
+        <span>返回工具管理</span>
+      </Link>
+      <PageHeader
+        title={isEdit ? '编辑工具' : '注册工具'}
+        sub={isEdit ? '修改工具配置与 Function Calling 描述。' : '注册一个新的工具并定义其配置与 Function Calling 描述。'}
+        actions={
+          <Link className="btn btn-ghost" to="/tools">
+            取消
+          </Link>
+        }
+      />
+
+      <div className="form-layout">
+        <form className="panel" onSubmit={handleSubmit}>
+          <div className="panel-body pt-18">
+            <section className="form-section">
+              <h3 className="form-section-title">
+                <Wrench className="icon" aria-hidden="true" />
+                基本信息
+              </h3>
+              <div className="form-grid">
+                <div className="field-row">
+                  <div className="field">
+                    <label className="label" htmlFor="tool-name">
+                      工具名称<span className="req">*</span>
+                    </label>
+                    <input
+                      className="input"
+                      id="tool-name"
+                      type="text"
+                      value={name}
+                      placeholder="如 天气查询"
+                      onChange={(event) => setName(event.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="label" htmlFor="tool-type">
+                      工具类型<span className="req">*</span>
+                    </label>
+                    <select
+                      className="select"
+                      id="tool-type"
+                      value={type}
+                      onChange={(event) => setType(event.target.value)}
+                    >
+                      <option value="http_api">HTTP API</option>
+                      <option value="builtin">内置工具 builtin</option>
+                      <option value="custom_function">自定义函数 custom_function</option>
+                    </select>
+                    <p className="hint">类型用于区分工具实现方式，注册后请按对应类型填写配置。</p>
+                  </div>
+                </div>
+                <div className="field">
+                  <label className="label" htmlFor="tool-desc">
+                    描述
+                  </label>
+                  <input
+                    className="input"
+                    id="tool-desc"
+                    type="text"
+                    value={description}
+                    placeholder="描述工具的功能和用途"
+                    onChange={(event) => setDescription(event.target.value)}
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="form-section">
+              <h3 className="form-section-title">
+                <Wrench className="icon" aria-hidden="true" />
+                工具配置（JSON）
+              </h3>
+              <div className="field">
+                <label className="label" htmlFor="tool-config">
+                  配置内容
+                </label>
+                <textarea
+                  className="textarea mono"
+                  id="tool-config"
+                  rows={7}
+                  value={configText}
+                  onChange={(event) => setConfigText(event.target.value)}
+                />
+                {configParsed.error ? (
+                  <p className="hint" style={{ color: 'var(--amber)' }}>
+                    JSON 格式错误：{configParsed.error}
+                  </p>
+                ) : (
+                  <p className="hint">按工具类型填写配置；保存前请确认 JSON 合法。</p>
+                )}
+              </div>
+            </section>
+
+            <section className="form-section">
+              <h3 className="form-section-title">
+                <Wrench className="icon" aria-hidden="true" />
+                Function Calling 定义（JSON）
+              </h3>
+              <div className="field">
+                <label className="label" htmlFor="tool-fn">
+                  函数定义
+                </label>
+                <textarea
+                  className="textarea mono"
+                  id="tool-fn"
+                  rows={10}
+                  value={functionText}
+                  onChange={(event) => setFunctionText(event.target.value)}
+                />
+                {functionParsed.error ? (
+                  <p className="hint" style={{ color: 'var(--amber)' }}>
+                    JSON 格式错误：{functionParsed.error}
+                  </p>
+                ) : (
+                  <p className="hint">遵循 OpenAI Function Calling 格式。</p>
+                )}
+              </div>
+            </section>
+
+            {!canSave ? (
+              <InfoBanner tone="warn">
+                当前账号没有 {isEdit ? 'tool:update' : 'tool:create'} 权限，无法{isEdit ? '编辑' : '注册'}工具。
+              </InfoBanner>
+            ) : null}
+
+            <div className="form-actions">
+              <Link className="btn btn-ghost" to="/tools">
+                取消
+              </Link>
+              <button className="btn btn-primary" type="submit" disabled={loading || !canSave}>
+                {loading ? (
+                  <Loader2 className="icon" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
+                ) : (
+                  <Check className="icon" aria-hidden="true" />
+                )}
+                <span>{loading ? '保存中…' : isEdit ? '保存修改' : '保存工具'}</span>
+              </button>
+            </div>
           </div>
-        </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={() => navigate('/tools')}>取消</Button>
-          <Button type="submit" disabled={loading}>{loading ? '创建中...' : '创建工具'}</Button>
-        </div>
+        </form>
+
+        <aside className="sticky-side">
+          <Panel title="函数调用预览" sub="Agent 调用时看到的工具描述">
+            <dl className="kv-list">
+              <div className="kv-row">
+                <dt>函数名</dt>
+                <dd>
+                  <span className="code">{String(definition.name ?? '') || '未填写'}</span>
+                </dd>
+              </div>
+              <div className="kv-row">
+                <dt>用途</dt>
+                <dd>{String(definition.description ?? '') || '未填写'}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>必填参数</dt>
+                <dd>
+                  {requiredEntries.length === 0
+                    ? '无'
+                    : requiredEntries.map(([key, value]) => (
+                        <span className="inline" key={key}>
+                          <span className="code">{key}</span>
+                          <span className="muted">({value.type || 'string'})</span>
+                        </span>
+                      ))}
+                </dd>
+              </div>
+              <div className="kv-row">
+                <dt>可选参数</dt>
+                <dd>
+                  {optionalEntries.length === 0
+                    ? '无'
+                    : optionalEntries.map(([key, value]) => (
+                        <span className="inline" key={key}>
+                          <span className="code">{key}</span>
+                          <span className="muted">({value.type || 'string'})</span>
+                        </span>
+                      ))}
+                </dd>
+              </div>
+            </dl>
+            <div className="prompt-quote azure mt-12">
+              Agent 会根据 Function Calling 定义决定何时调用该工具，并将参数以 JSON 形式传入。
+            </div>
+          </Panel>
+
+          <Panel title="权限提示">
+            <InfoBanner>
+              注册工具需要 <span className="code">tool:create</span> 权限；测试工具需要{' '}
+              <span className="code">tool:test</span> 权限；启用/禁用与编辑都需要{' '}
+              <span className="code">tool:update</span>。
+            </InfoBanner>
+          </Panel>
+        </aside>
       </div>
-
-      {/* 两栏 */}
-      <div className="flex-1 overflow-hidden grid grid-cols-2 gap-0">
-        {/* 左：基本信息 */}
-        <div className="overflow-y-auto p-6 space-y-4 border-r">
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-base">基本信息</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>工具名称 *</Label>
-                <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="例如：天气查询" required />
-              </div>
-              <div className="space-y-1.5">
-                <Label>工具描述 *</Label>
-                <Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="描述工具的功能和用途" rows={4} required />
-              </div>
-              <div className="space-y-1.5">
-                <Label>工具类型 *</Label>
-                <Select value={formData.type} onValueChange={(v) => setFormData({ ...formData, type: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="api">HTTP API</SelectItem>
-                    <SelectItem value="function">自定义函数</SelectItem>
-                    <SelectItem value="database">数据库</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* 右：API配置 + 参数 */}
-        <div className="overflow-y-auto p-6 space-y-4">
-          {formData.type === 'api' && (
-            <Card>
-              <CardHeader className="pb-3"><CardTitle className="text-base">HTTP API 配置</CardTitle></CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-4 gap-3">
-                  <div className="space-y-1.5">
-                    <Label>方法</Label>
-                    <Select value={formData.config.method} onValueChange={(v) => setFormData({ ...formData, config: { ...formData.config, method: v } })}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="GET">GET</SelectItem>
-                        <SelectItem value="POST">POST</SelectItem>
-                        <SelectItem value="PUT">PUT</SelectItem>
-                        <SelectItem value="DELETE">DELETE</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="col-span-3 space-y-1.5">
-                    <Label>请求 URL *</Label>
-                    <Input value={formData.config.url} onChange={(e) => setFormData({ ...formData, config: { ...formData.config, url: e.target.value } })} placeholder="https://api.example.com/endpoint" />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>超时(毫秒)</Label>
-                  <Input type="number" value={formData.config.timeout} onChange={(e) => setFormData({ ...formData, config: { ...formData.config, timeout: parseInt(e.target.value) } })} />
-                </div>
-                <div className="space-y-2">
-                  <Label>请求头</Label>
-                  {Object.entries(formData.config.headers).map(([key, value]) => (
-                    <div key={key} className="flex gap-2">
-                      <Input value={key} disabled className="flex-1" />
-                      <Input value={value} disabled className="flex-1" />
-                      <Button type="button" variant="ghost" size="sm" onClick={() => removeHeader(key)}><Trash2 className="h-4 w-4" /></Button>
-                    </div>
-                  ))}
-                  <div className="flex gap-2">
-                    <Input placeholder="Header名称" value={newHeader.key} onChange={(e) => setNewHeader({ ...newHeader, key: e.target.value })} className="flex-1" />
-                    <Input placeholder="Header值" value={newHeader.value} onChange={(e) => setNewHeader({ ...newHeader, value: e.target.value })} className="flex-1" />
-                    <Button type="button" variant="outline" size="sm" onClick={addHeader}><Plus className="h-4 w-4" /></Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-base">参数定义</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {formData.parameters.map((param, index) => (
-                <div key={index} className="flex items-center gap-2 p-2 border rounded-lg text-sm">
-                  <span className="font-medium w-24 truncate">{param.name}</span>
-                  <span className="text-muted-foreground w-16">{param.type}</span>
-                  <span className="text-muted-foreground w-10">{param.required ? '必填' : '可选'}</span>
-                  <span className="text-muted-foreground flex-1 truncate">{param.description}</span>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setFormData({ ...formData, parameters: formData.parameters.filter((_, i) => i !== index) })}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              <div className="grid grid-cols-5 gap-2">
-                <Input placeholder="参数名" value={newParam.name} onChange={(e) => setNewParam({ ...newParam, name: e.target.value })} />
-                <Select value={newParam.type} onValueChange={(v) => setNewParam({ ...newParam, type: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="string">string</SelectItem>
-                    <SelectItem value="number">number</SelectItem>
-                    <SelectItem value="boolean">boolean</SelectItem>
-                    <SelectItem value="object">object</SelectItem>
-                    <SelectItem value="array">array</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={newParam.required ? 'true' : 'false'} onValueChange={(v) => setNewParam({ ...newParam, required: v === 'true' })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="true">必填</SelectItem>
-                    <SelectItem value="false">可选</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Input placeholder="描述" value={newParam.description} onChange={(e) => setNewParam({ ...newParam, description: e.target.value })} />
-                <Button type="button" variant="outline" onClick={addParameter}><Plus className="h-4 w-4 mr-1" />添加</Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </form>
-  );
+    </>
+  )
 }

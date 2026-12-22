@@ -11,6 +11,11 @@ const mockAgents: AgentRead[] = [
   { id: 6, name: '销售助手', description: '辅助销售流程', type: 'conversation', status: 'active', model_id: 1, config: {}, success_rate: 93.1, call_count_7d: 890, version: 'v1.3', created_by: 'admin', created_at: '2024-01-25T10:00:00Z', updated_at: '2024-03-08T08:00:00Z' },
 ];
 
+const mockAgentVersions = [
+  { id: 1, version: 'v1.0', changelog: '初始版本', is_current: false, published_at: '2024-01-10T10:00:00Z' },
+  { id: 2, version: 'v1.1', changelog: '优化提示词', is_current: true, published_at: '2024-02-01T10:00:00Z' },
+];
+
 export const mockAgentService = {
   async getAgents(params?: { page?: number; page_size?: number; keyword?: string }): Promise<PageResult<AgentRead>> {
     await delay(300);
@@ -68,7 +73,7 @@ export const mockAgentService = {
     return agent;
   },
 
-  async publishAgent(id: number, changelog?: string): Promise<AgentRead> {
+  async publishAgent(id: number, _changelog?: string): Promise<AgentRead> {
     await delay(400);
     const agent = mockAgents.find(a => a.id === id);
     if (!agent) throw new Error('Agent not found');
@@ -77,17 +82,20 @@ export const mockAgentService = {
 
   async getAgentVersions(id: number): Promise<AgentVersionRead[]> {
     await delay(200);
-    return [
-      { id: 1, agent_id: id, version: 'v1.0', config: {}, changelog: '初始版本', is_current: false, published_by: 'admin', published_at: '2024-01-10T10:00:00Z' },
-      { id: 2, agent_id: id, version: 'v1.1', config: {}, changelog: '优化提示词', is_current: true, published_by: 'admin', published_at: '2024-02-01T10:00:00Z' },
-    ];
+    return mockAgentVersions.map((version) => ({
+      ...version,
+      agent_id: id,
+      config: {},
+      published_by: 'admin',
+    }));
   },
 
-  async rollbackAgent(id: number, version: string): Promise<AgentRead> {
+  async rollbackAgent(id: number, versionId: number): Promise<AgentRead> {
     await delay(300);
     const agent = mockAgents.find(a => a.id === id);
     if (!agent) throw new Error('Agent not found');
-    agent.version = version;
+    const target = mockAgentVersions.find(v => v.id === versionId);
+    if (target) agent.version = target.version;
     return agent;
   },
 };

@@ -4,6 +4,9 @@ setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
 set "ROOT=%CD%"
+
+REM 首次运行时确保前端环境文件存在（连接真实后端 /api/v1）
+if not exist "%ROOT%\app\.env.local" if exist "%ROOT%\app\.env.example" copy /y "%ROOT%\app\.env.example" "%ROOT%\app\.env.local" >nul
 set "PY=%ROOT%\.venv\Scripts\python.exe"
 REM 让 Python 输出与控制台代码页一致，避免中文提示乱码
 set "PYTHONIOENCODING=gbk"

@@ -1,206 +1,260 @@
-import { useState, useEffect } from 'react';
-import { Search, MessageSquare, Eye } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Download, Eye, Search } from 'lucide-react'
+import { PageHeader } from '@/components/dawn/PageHeader'
+import { Pagination } from '@/components/dawn/Pagination'
+import { EmptyState } from '@/components/dawn/EmptyState'
+import { InfoBanner } from '@/components/dawn/InfoBanner'
+import { useToast } from '@/components/dawn/Toast'
+import { toCsv } from '@/lib/csv'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { conversationService } from '@/services/conversation';
-import type { Conversation } from '@/services/types/conversation';
+  conversationApi,
+  durationTotal,
+  formatDateTime,
+  formatDuration,
+  formatNumber,
+  normalizeConversationPage,
+  statusMeta,
+  tokenTotal,
+  userLabel,
+  type ConversationView,
+} from './data'
+
+const PAGE_SIZE = 8
+
+const STATUS_FILTERS = [
+  { value: 'all', label: '全部' },
+  { value: 'completed', label: '已完成' },
+  { value: 'active', label: '进行中' },
+  { value: 'error', label: '异常' },
+]
 
 export default function ConversationList() {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('all');
+  const toast = useToast()
+  const [items, setItems] = useState<ConversationView[]>([])
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('all')
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    loadConversations();
-  }, [search, status]);
-
-  const loadConversations = async () => {
-    try {
-      setLoading(true);
-      const params: any = { pageSize: 20 };
-      if (search) params.search = search;
-      if (status !== 'all') params.status = status;
-      
-      const response = await conversationService.getConversations(params);
-      setConversations(response.data);
-    } catch (error) {
-      console.error('加载对话列表失败:', error);
-    } finally {
-      setLoading(false);
+    let cancelled = false
+    setLoading(true)
+    void (async () => {
+      try {
+        const response = await conversationApi.getConversations({ page: 1, pageSize: 200 })
+        if (cancelled) return
+        setItems(normalizeConversationPage(response).items)
+      } catch {
+        if (cancelled) return
+        setItems([])
+        toast('加载对话列表失败，请稍后重试', 'warn')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
     }
-  };
+  }, [toast])
 
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-      completed: 'default',
-      active: 'secondary',
-      failed: 'destructive',
-    };
-    const labels: Record<string, string> = {
-      completed: '已完成',
-      active: '进行中',
-      failed: '失败',
-    };
-    return <Badge variant={variants[status]}>{labels[status]}</Badge>;
-  };
+  const filtered = useMemo(() => {
+    const keyword = search.trim().toLowerCase()
+    return items.filter((item) => {
+      if (status === 'error') {
+        if (!['error', 'failed', 'timeout'].includes(item.status)) return false
+      } else if (status !== 'all' && item.status !== status) {
+        return false
+      }
+      if (!keyword) return true
+      return (
+        item.id.toLowerCase().includes(keyword) ||
+        item.agentName.toLowerCase().includes(keyword) ||
+        userLabel(item).toLowerCase().includes(keyword)
+      )
+    })
+  }, [items, search, status])
 
-  const getSatisfactionBadge = (score?: number) => {
-    if (!score) return null;
-    const variant = score >= 4 ? 'default' : score >= 3 ? 'secondary' : 'destructive';
-    return <Badge variant={variant}>{score}分</Badge>;
-  };
+  const total = filtered.length
+  const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
-  const totalCost = conversations.reduce((sum, c) => sum + c.cost, 0);
-  const avgSatisfaction = conversations.filter(c => c.satisfaction).length > 0
-    ? conversations.filter(c => c.satisfaction).reduce((sum, c) => sum + (c.satisfaction || 0), 0) / conversations.filter(c => c.satisfaction).length
-    : 0;
+  const stats = useMemo(() => {
+    const completed = filtered.filter((item) => item.status === 'completed').length
+    const abnormal = filtered.filter((item) =>
+      ['error', 'failed', 'timeout'].includes(item.status),
+    ).length
+    return { completed, abnormal }
+  }, [filtered])
+
+  const handleExport = () => {
+    if (filtered.length === 0) {
+      toast('当前没有可导出的会话记录', 'warn')
+      return
+    }
+    const rows = [
+      ['会话 ID', 'Agent', '用户', '轮次', 'Token', '时长（秒）', '状态', '开始时间'],
+      ...filtered.map((item) => [
+        item.id,
+        item.agentName,
+        userLabel(item),
+        String(item.turnCount),
+        String(tokenTotal(item)),
+        String(durationTotal(item)),
+        statusMeta(item.status).label,
+        formatDateTime(item.startedAt),
+      ]),
+    ]
+    const csv = toCsv(rows)
+    const blob = new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `conversations-${Date.now()}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+    toast('会话日志已导出（当前页数据）')
+  }
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">对话日志</h1>
-          <p className="text-muted-foreground mt-1">查看和分析对话记录</p>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        title="对话日志"
+        sub="查看平台内 Agent 的会话记录与执行详情，辅助问题排查与效果评估。"
+        actions={
+          <button className="btn btn-ghost" type="button" onClick={handleExport}>
+            <Download className="icon" aria-hidden="true" />
+            <span>导出日志</span>
+          </button>
+        }
+      />
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium">对话总数</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{conversations.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium">总成本</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">${totalCost.toFixed(2)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium">平均满意度</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{avgSatisfaction.toFixed(1)}分</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium">成功率</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {((conversations.filter(c => c.status === 'completed').length / conversations.length) * 100).toFixed(1)}%
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <InfoBanner>演示提示：后端对话接口尚未接入时，列表展示内置演示数据。</InfoBanner>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="搜索Agent或用户名..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-            <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="选择状态" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部状态</SelectItem>
-                <SelectItem value="completed">已完成</SelectItem>
-                <SelectItem value="active">进行中</SelectItem>
-                <SelectItem value="failed">失败</SelectItem>
-              </SelectContent>
-            </Select>
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h3 className="panel-title">最近会话</h3>
+            <p className="panel-sub">
+              共 {total} 条会话，当前展示第 {page} 页
+            </p>
           </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>对话ID</TableHead>
-                <TableHead>Agent</TableHead>
-                <TableHead>用户</TableHead>
-                <TableHead>轮次</TableHead>
-                <TableHead>Token</TableHead>
-                <TableHead>成本</TableHead>
-                <TableHead>时长</TableHead>
-                <TableHead>满意度</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>开始时间</TableHead>
-                <TableHead>操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <div className="panel-tools">
+            <span className="chip chip--teal">已完成 {stats.completed} 条</span>
+            <span className="chip chip--amber">异常 {stats.abnormal} 条</span>
+          </div>
+        </div>
+        <div className="panel-body mb-14">
+          <div className="toolbar">
+            <div className="toolbar-left">
+              <label className="search-field">
+                <Search className="icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  placeholder="搜索会话 ID、用户或 Agent"
+                  aria-label="搜索会话"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value)
+                    setPage(1)
+                  }}
+                />
+              </label>
+              <div className="segmented">
+                {STATUS_FILTERS.map((filter) => (
+                  <button
+                    key={filter.value}
+                    className={status === filter.value ? 'is-active' : ''}
+                    type="button"
+                    onClick={() => {
+                      setStatus(filter.value)
+                      setPage(1)
+                    }}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="toolbar-right">
+              <span className="hint">共 {total} 条记录</span>
+            </div>
+          </div>
+        </div>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>会话 ID</th>
+                <th>Agent</th>
+                <th>用户</th>
+                <th>轮次</th>
+                <th>Token</th>
+                <th>时长</th>
+                <th>状态</th>
+                <th>开始时间</th>
+                <th className="actions-cell">操作</th>
+              </tr>
+            </thead>
+            <tbody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={11} className="text-center">
-                    加载中...
-                  </TableCell>
-                </TableRow>
-              ) : conversations.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={11} className="text-center">
-                    暂无数据
-                  </TableCell>
-                </TableRow>
+                <tr>
+                  <td colSpan={9}>
+                    <div className="empty-state">正在加载会话记录…</div>
+                  </td>
+                </tr>
+              ) : paged.length === 0 ? (
+                <tr>
+                  <td colSpan={9}>
+                    <EmptyState
+                      title="暂无会话记录"
+                      description="调整搜索关键词或状态筛选后再试。"
+                    />
+                  </td>
+                </tr>
               ) : (
-                conversations.map((conv) => (
-                  <TableRow key={conv.id}>
-                    <TableCell className="font-mono text-sm">{conv.id}</TableCell>
-                    <TableCell>{conv.agentName}</TableCell>
-                    <TableCell>{conv.userName}</TableCell>
-                    <TableCell>{conv.turnCount}</TableCell>
-                    <TableCell>{conv.tokenUsage.toLocaleString()}</TableCell>
-                    <TableCell>${conv.cost.toFixed(4)}</TableCell>
-                    <TableCell>{conv.duration}s</TableCell>
-                    <TableCell>{getSatisfactionBadge(conv.satisfaction)}</TableCell>
-                    <TableCell>{getStatusBadge(conv.status)}</TableCell>
-                    <TableCell>
-                      {new Date(conv.startedAt).toLocaleString('zh-CN')}
-                    </TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="sm">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
+                paged.map((item) => {
+                  const meta = statusMeta(item.status)
+                  return (
+                    <tr key={item.id}>
+                      <td>
+                        <Link className="code" to={`/conversations/${item.id}`}>
+                          {item.id}
+                        </Link>
+                      </td>
+                      <td>
+                        <Link className="cell-main" to={`/conversations/${item.id}`}>
+                          {item.agentName}
+                        </Link>
+                      </td>
+                      <td>{userLabel(item)}</td>
+                      <td>{item.turnCount}</td>
+                      <td>{formatNumber(tokenTotal(item))}</td>
+                      <td>{formatDuration(durationTotal(item))}</td>
+                      <td>
+                        <span className={`badge badge--${meta.tone}`}>{meta.label}</span>
+                      </td>
+                      <td>
+                        <span className="hint">{formatDateTime(item.startedAt)}</span>
+                      </td>
+                      <td className="actions-cell">
+                        <Link
+                          className="icon-btn"
+                          to={`/conversations/${item.id}`}
+                          title="查看对话记录"
+                          aria-label={`查看会话 ${item.id}`}
+                        >
+                          <Eye className="icon" aria-hidden="true" />
+                        </Link>
+                      </td>
+                    </tr>
+                  )
+                })
               )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
-  );
+            </tbody>
+          </table>
+        </div>
+        <Pagination page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} />
+      </section>
+    </>
+  )
 }

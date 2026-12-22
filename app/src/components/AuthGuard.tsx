@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { authService } from '@/services/auth'
+import { useAuth } from '@/context/AuthContext'
 
 interface AuthGuardProps {
   children: React.ReactNode
@@ -7,8 +7,20 @@ interface AuthGuardProps {
 
 export default function AuthGuard({ children }: AuthGuardProps) {
   const location = useLocation()
+  const { user, loading } = useAuth()
 
-  if (!authService.isLoggedIn()) {
+  if (loading) {
+    return (
+      <div className="app-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <span className="status-pill">
+          <i />
+          正在加载登录状态…
+        </span>
+      </div>
+    )
+  }
+
+  if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 

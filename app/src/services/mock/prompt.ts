@@ -11,6 +11,11 @@ const mockPrompts: PromptRead[] = [
   { id: 6, name: '邮件回复模板', description: '邮件自动回复', category: 'customer-service', tags: ['邮件'], content: '尊敬的{{name}}，您好...', variables: [{ name: 'name', type: 'string', description: '姓名', required: true }], version: 'v1.0', status: 'published', created_by: 'admin' },
 ];
 
+const mockPromptVersions = [
+  { id: 1, version: 'v1.0', content: '初始内容', changelog: '初始版本', is_current: false, published_at: '2024-01-10T10:00:00Z' },
+  { id: 2, version: 'v1.1', content: '优化后内容', changelog: '优化提示词结构', is_current: true, published_at: '2024-02-01T10:00:00Z' },
+];
+
 export const mockPromptService = {
   async getPrompts(params?: { page?: number; page_size?: number; keyword?: string }): Promise<PageResult<PromptRead>> {
     await delay(300);
@@ -52,7 +57,7 @@ export const mockPromptService = {
     if (idx !== -1) mockPrompts.splice(idx, 1);
   },
 
-  async publishPrompt(id: number, changelog?: string): Promise<PromptRead> {
+  async publishPrompt(id: number, _changelog?: string): Promise<PromptRead> {
     await delay(400);
     const prompt = mockPrompts.find(p => p.id === id);
     if (!prompt) throw new Error('Prompt not found');
@@ -62,17 +67,19 @@ export const mockPromptService = {
 
   async getPromptVersions(id: number): Promise<PromptVersionRead[]> {
     await delay(200);
-    return [
-      { id: 1, prompt_id: id, version: 'v1.0', content: '初始内容', changelog: '初始版本', is_current: false, published_by: 'admin', published_at: '2024-01-10T10:00:00Z' },
-      { id: 2, prompt_id: id, version: 'v1.1', content: '优化后内容', changelog: '优化提示词结构', is_current: true, published_by: 'admin', published_at: '2024-02-01T10:00:00Z' },
-    ];
+    return mockPromptVersions.map((version) => ({
+      ...version,
+      prompt_id: id,
+      published_by: 'admin',
+    }));
   },
 
-  async rollbackPrompt(id: number, version: string): Promise<PromptRead> {
+  async rollbackPrompt(id: number, versionId: number): Promise<PromptRead> {
     await delay(300);
     const prompt = mockPrompts.find(p => p.id === id);
     if (!prompt) throw new Error('Prompt not found');
-    prompt.version = version;
+    const target = mockPromptVersions.find(v => v.id === versionId);
+    if (target) prompt.version = target.version;
     return prompt;
   },
 };

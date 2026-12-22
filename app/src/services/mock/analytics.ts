@@ -3,7 +3,7 @@ import { mockUsageStats, mockCostStats, mockEvaluationStats } from './data/analy
 
 export const mockAnalyticsService = {
   // 获取使用统计
-  async getUsageStats(params?: {
+  async getUsageStats(_params?: {
     startDate?: string;
     endDate?: string;
     agentId?: string;
@@ -14,7 +14,7 @@ export const mockAnalyticsService = {
   },
 
   // 获取成本统计
-  async getCostStats(params?: {
+  async getCostStats(_params?: {
     startDate?: string;
     endDate?: string;
     agentId?: string;
@@ -25,7 +25,7 @@ export const mockAnalyticsService = {
   },
 
   // 获取评估统计
-  async getEvaluationStats(params?: {
+  async getEvaluationStats(_params?: {
     startDate?: string;
     endDate?: string;
     agentId?: string;
@@ -35,7 +35,7 @@ export const mockAnalyticsService = {
   },
 
   // 导出报表
-  async exportReport(type: 'usage' | 'cost' | 'evaluation', format: 'csv' | 'excel'): Promise<Blob> {
+  async exportReport(type: 'usage' | 'cost' | 'evaluation', _format: 'csv' | 'excel'): Promise<Blob> {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     
     let csvContent = '';

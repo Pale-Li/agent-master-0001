@@ -11,15 +11,12 @@ export interface ApiErrorResponse {
 }
 
 export interface PaginatedResponse<T> {
-  code: 0
-  message: 'success'
-  data: {
-    items: T[]
-    total: number
-    page: number
-    pageSize: number
-    totalPages: number
-  }
+  items?: T[]
+  data?: T[] | { items: T[]; total: number }
+  total: number
+  page: number
+  pageSize: number
+  totalPages?: number
 }
 
 export interface PaginationParams {

@@ -1,24 +1,56 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
-import { modelService } from '@/services/model';
-import type { ProviderRead } from '@/services/model';
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { Check, Cpu, Layers, Loader2, Plus, Save, TrendingUp } from 'lucide-react'
+import { PageHeader } from '@/components/dawn/PageHeader'
+import { Panel } from '@/components/dawn/Panel'
+import { InfoBanner } from '@/components/dawn/InfoBanner'
+import { useToast } from '@/components/dawn/Toast'
+import { useAuth } from '@/context/AuthContext'
+import { modelService } from '@/services/model'
+import type { ProviderRead } from '@/services/model'
 
-const CAPABILITY_OPTIONS = ['chat', 'completion', 'embedding', 'image', 'audio', 'vision', 'function_calling'];
+const CAPABILITY_OPTIONS = [
+  { value: 'chat', label: '对话 chat' },
+  { value: 'completion', label: '补全 completion' },
+  { value: 'embedding', label: '向量 embedding' },
+  { value: 'vision', label: '视觉理解 vision' },
+  { value: 'image', label: '图像生成 image' },
+  { value: 'audio', label: '音频 audio' },
+  { value: 'function_calling', label: '工具调用 function_call' },
+]
+
+const CAPABILITY_LABELS: Record<string, string> = {
+  chat: '对话',
+  completion: '补全',
+  embedding: '向量',
+  vision: '视觉',
+  image: '图像',
+  audio: '音频',
+  function_calling: '工具调用',
+  function_call: '工具调用',
+  streaming: '流式',
+  long_context: '长上下文',
+}
+
+const CURRENCIES = ['K tokens', 'M tokens', '1K tokens']
+
+function formatContext(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value % 1_000_000 === 0 ? 0 : 1)}M`
+  if (value >= 1_000) return `${(value / 1_000).toFixed(value % 1_000 === 0 ? 0 : 1)}K`
+  return String(value)
+}
 
 export default function ModelCreate() {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [providers, setProviders] = useState<ProviderRead[]>([]);
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { hasPermission } = useAuth()
+  const isEdit = Boolean(id)
+
+  const [loading, setLoading] = useState(isEdit)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [providers, setProviders] = useState<ProviderRead[]>([])
   const [formData, setFormData] = useState({
     name: '',
     model_id: '',
@@ -30,25 +62,24 @@ export default function ModelCreate() {
     currency: 'K tokens',
     is_default: false,
     description: '',
-  });
+  })
 
-  useEffect(() => {
-    loadProviders();
-    if (id) loadModel();
-  }, [id]);
+  const canSave = isEdit ? hasPermission('model:update') : hasPermission('model:create')
 
-  const loadProviders = async () => {
+  const loadProviders = useCallback(async () => {
     try {
-      const res = await modelService.getProviders({ page: 1, page_size: 100 });
-      setProviders(res.items);
+      const res = await modelService.getProviders({ page: 1, page_size: 100 })
+      setProviders(res.items)
     } catch (error) {
-      console.error('加载供应商失败:', error);
+      console.error('加载供应商失败:', error)
+      toast('加载供应商列表失败', 'warn')
     }
-  };
+  }, [toast])
 
-  const loadModel = async () => {
+  const loadModel = useCallback(async () => {
     try {
-      const model = await modelService.getModel(Number(id));
+      setLoading(true)
+      const model = await modelService.getModel(Number(id))
       setFormData({
         name: model.name,
         model_id: model.model_id,
@@ -60,218 +91,411 @@ export default function ModelCreate() {
         currency: model.currency,
         is_default: model.is_default,
         description: model.description ?? '',
-      });
+      })
     } catch (error) {
-      console.error('加载模型失败:', error);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.provider_id) { alert('请选择供应商'); return; }
-    try {
-      setLoading(true);
-      if (id) {
-        await modelService.updateModel(Number(id), formData);
-      } else {
-        await modelService.createModel(formData);
-      }
-      navigate('/models');
-    } catch (error) {
-      console.error('保存模型失败:', error);
+      console.error('加载模型失败:', error)
+      setError('加载模型失败，请刷新后重试')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }, [id])
 
-  const toggleCapability = (cap: string) =>
-    setFormData((f) => ({
-      ...f,
-      capabilities: f.capabilities.includes(cap)
-        ? f.capabilities.filter((c) => c !== cap)
-        : [...f.capabilities, cap],
-    }));
+  useEffect(() => {
+    void loadProviders()
+    if (id) void loadModel()
+  }, [id, loadModel, loadProviders])
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!formData.provider_id) {
+      setError('请选择供应商')
+      return
+    }
+    if (!formData.name.trim() || !formData.model_id.trim()) {
+      setError('请填写模型名称与模型标识')
+      return
+    }
+    try {
+      setSaving(true)
+      setError('')
+      const basePayload = {
+        name: formData.name.trim(),
+        capabilities: formData.capabilities,
+        context_length: formData.context_length,
+        input_price: formData.input_price,
+        output_price: formData.output_price,
+        currency: formData.currency,
+        is_default: formData.is_default,
+        description: formData.description.trim(),
+      }
+      if (isEdit) {
+        await modelService.updateModel(Number(id), basePayload)
+        toast('模型已更新')
+      } else {
+        await modelService.createModel({
+          ...basePayload,
+          model_id: formData.model_id.trim(),
+          provider_id: formData.provider_id,
+        })
+        toast('模型已创建')
+      }
+      navigate('/models')
+    } catch (error) {
+      console.error('保存模型失败:', error)
+      setError('保存模型失败，请稍后重试')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const toggleCapability = (capability: string) =>
+    setFormData((current) => ({
+      ...current,
+      capabilities: current.capabilities.includes(capability)
+        ? current.capabilities.filter((item) => item !== capability)
+        : [...current.capabilities, capability],
+    }))
+
+  const selectedProvider = providers.find((provider) => provider.id === formData.provider_id)
+
+  if (loading) {
+    return (
+      <>
+        <PageHeader
+          back={{ label: '返回模型管理', href: '/models' }}
+          title={isEdit ? '编辑模型' : '添加模型'}
+          sub="配置模型参数和定价信息。"
+        />
+        <div className="panel">
+          <div className="panel-body muted">加载模型信息...</div>
+        </div>
+      </>
+    )
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col h-full">
-      {/* 顶部 header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b bg-white shrink-0">
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/models')}>
-            <ArrowLeft className="h-4 w-4 mr-1" />返回
-          </Button>
-          <div>
-            <h1 className="text-xl font-bold">{id ? '编辑模型' : '添加模型'}</h1>
-            <p className="text-xs text-muted-foreground">配置模型参数和定价信息</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={() => navigate('/models')}>取消</Button>
-          <Button type="submit" disabled={loading}>
-            {loading ? '保存中...' : id ? '保存修改' : '添加模型'}
-          </Button>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        back={{ label: '返回模型管理', href: '/models' }}
+        title={isEdit ? '编辑模型' : '添加模型'}
+        sub={isEdit ? '修改模型能力、上下文与价格配置。' : '登记一个新的语言模型并配置其供应商、能力与计价信息。'}
+        actions={
+          <button className="btn btn-ghost" type="button" onClick={() => navigate('/models')}>
+            取消
+          </button>
+        }
+      />
 
-      {/* 两栏内容区 */}
-      <div className="flex-1 overflow-hidden grid grid-cols-2 gap-0">
-        {/* 左栏：基本信息 */}
-        <div className="overflow-y-auto p-6 space-y-4 border-r">
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-base">基本信息</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>供应商 *</Label>
-                <Select
-                  value={formData.provider_id ? String(formData.provider_id) : ''}
-                  onValueChange={(v) => setFormData({ ...formData, provider_id: Number(v) })}
-                >
-                  <SelectTrigger><SelectValue placeholder="选择供应商" /></SelectTrigger>
-                  <SelectContent>
-                    {providers.map((p) => (
-                      <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {providers.length === 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    暂无供应商，请先
-                    <Button type="button" variant="link" className="px-1 h-auto text-xs"
-                      onClick={() => navigate('/models/providers')}>
-                      添加供应商
-                    </Button>
-                  </p>
-                )}
-              </div>
+      {error ? <InfoBanner tone="warn">{error}</InfoBanner> : null}
 
-              <div className="space-y-1.5">
-                <Label>显示名称 *</Label>
-                <Input
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="如：GPT-4o"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Model ID *</Label>
-                <Input
-                  value={formData.model_id}
-                  onChange={(e) => setFormData({ ...formData, model_id: e.target.value })}
-                  placeholder="如：gpt-4o"
-                  required
-                />
-                <p className="text-xs text-muted-foreground">API 调用时使用的实际模型标识符</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>描述</Label>
-                <Textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="模型简介"
-                  rows={3}
-                />
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <div>
-                  <Label>设为默认模型</Label>
-                  <p className="text-xs text-muted-foreground mt-0.5">新建 Agent 时默认选择此模型</p>
+      <div className="form-layout" style={{ marginTop: error ? 14 : 0 }}>
+        <form className="panel" onSubmit={handleSubmit}>
+          <div className="panel-body pt-18">
+            <section className="form-section">
+              <h3 className="form-section-title">
+                <Cpu className="icon" aria-hidden="true" />
+                基本信息
+              </h3>
+              <div className="form-grid">
+                <div className="field-row">
+                  <div className="field">
+                    <label className="label" htmlFor="model-name">
+                      模型名称<span className="req">*</span>
+                    </label>
+                    <input
+                      className="input"
+                      id="model-name"
+                      type="text"
+                      value={formData.name}
+                      onChange={(event) => setFormData((current) => ({ ...current, name: event.target.value }))}
+                      placeholder="如 GPT-4o"
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="label" htmlFor="model-id">
+                      模型标识<span className="req">*</span>
+                    </label>
+                    <input
+                      className="input"
+                      id="model-id"
+                      type="text"
+                      value={formData.model_id}
+                      onChange={(event) =>
+                        setFormData((current) => ({ ...current, model_id: event.target.value }))
+                      }
+                      placeholder="如 gpt-4o"
+                      readOnly={isEdit}
+                    />
+                    <p className="hint">{isEdit ? '模型标识只读，不可修改。' : 'API 调用时使用的实际模型标识符。'}</p>
+                  </div>
                 </div>
-                <Switch
-                  checked={formData.is_default}
-                  onCheckedChange={(v) => setFormData({ ...formData, is_default: v })}
-                />
+                <div className="field-row">
+                  <div className="field">
+                    <label className="label" htmlFor="model-provider">
+                      所属供应商<span className="req">*</span>
+                    </label>
+                    <select
+                      className="select"
+                      id="model-provider"
+                      value={formData.provider_id || ''}
+                      disabled={isEdit}
+                      onChange={(event) =>
+                        setFormData((current) => ({ ...current, provider_id: Number(event.target.value) }))
+                      }
+                    >
+                      <option value="">选择供应商</option>
+                      {providers.map((provider) => (
+                        <option key={provider.id} value={provider.id}>
+                          {provider.name}
+                        </option>
+                      ))}
+                    </select>
+                    {providers.length === 0 ? (
+                      <p className="hint">
+                        暂无供应商，请先
+                        <button
+                          className="btn btn-quiet btn-sm"
+                          type="button"
+                          onClick={() => navigate('/models/providers')}
+                        >
+                          <Plus className="icon" aria-hidden="true" />
+                          添加供应商
+                        </button>
+                      </p>
+                    ) : (
+                      <p className="hint">{isEdit ? '编辑时供应商不可修改。' : '模型将归属到所选供应商。'}</p>
+                    )}
+                  </div>
+                  <div className="field">
+                    <label className="label" htmlFor="model-ctx">
+                      上下文长度（tokens）<span className="req">*</span>
+                    </label>
+                    <input
+                      className="input"
+                      id="model-ctx"
+                      type="number"
+                      min={1}
+                      value={formData.context_length}
+                      onChange={(event) =>
+                        setFormData((current) => ({
+                          ...current,
+                          context_length: Number.parseInt(event.target.value, 10) || 0,
+                        }))
+                      }
+                      placeholder="4096"
+                    />
+                    <p className="hint">当前约为 {formatContext(formData.context_length)} tokens</p>
+                  </div>
+                </div>
+                <div className="field">
+                  <label className="label" htmlFor="model-desc">
+                    描述
+                  </label>
+                  <textarea
+                    className="textarea"
+                    id="model-desc"
+                    rows={2}
+                    value={formData.description}
+                    onChange={(event) =>
+                      setFormData((current) => ({ ...current, description: event.target.value }))
+                    }
+                    placeholder="模型简介"
+                  />
+                </div>
               </div>
-            </CardContent>
-          </Card>
+            </section>
 
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-base">能力标签</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              <div className="flex flex-wrap gap-2">
-                {CAPABILITY_OPTIONS.map((cap) => (
-                  <Badge
-                    key={cap}
-                    variant={formData.capabilities.includes(cap) ? 'default' : 'outline'}
-                    className="cursor-pointer select-none"
-                    onClick={() => toggleCapability(cap)}
-                  >
-                    {formData.capabilities.includes(cap)
-                      ? <X className="h-3 w-3 mr-1" />
-                      : <Plus className="h-3 w-3 mr-1" />}
-                    {cap}
-                  </Badge>
+            <section className="form-section">
+              <h3 className="form-section-title">
+                <Layers className="icon" aria-hidden="true" />
+                能力标签
+              </h3>
+              <div className="inline flex-wrap gap-18">
+                {CAPABILITY_OPTIONS.map((capability) => (
+                  <label key={capability.value} className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={formData.capabilities.includes(capability.value)}
+                      onChange={() => toggleCapability(capability.value)}
+                    />
+                    {capability.label}
+                  </label>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">点击标签选择/取消</p>
-            </CardContent>
-          </Card>
-        </div>
+            </section>
 
-        {/* 右栏：参数 + 定价 */}
-        <div className="overflow-y-auto p-6 space-y-4">
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-base">参数配置</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>上下文长度 (tokens)</Label>
-                <Input
-                  type="number"
-                  value={formData.context_length}
-                  onChange={(e) => setFormData({ ...formData, context_length: parseInt(e.target.value) || 0 })}
-                  placeholder="4096"
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3"><CardTitle className="text-base">定价信息</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>计价单位</Label>
-                <Select
-                  value={formData.currency}
-                  onValueChange={(v) => setFormData({ ...formData, currency: v })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="K tokens">K tokens</SelectItem>
-                    <SelectItem value="M tokens">M tokens</SelectItem>
-                    <SelectItem value="1K tokens">1K tokens</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label>输入价格 ($)</Label>
-                  <Input
-                    type="number" step="0.0001" min="0"
-                    value={formData.input_price}
-                    onChange={(e) => setFormData({ ...formData, input_price: parseFloat(e.target.value) || 0 })}
-                    placeholder="0.0000"
+            <section className="form-section">
+              <h3 className="form-section-title">
+                <TrendingUp className="icon" aria-hidden="true" />
+                价格与状态
+              </h3>
+              <div className="form-grid">
+                <div className="field-row field-row--3">
+                  <div className="field">
+                    <label className="label" htmlFor="model-in">
+                      输入价格<span className="req">*</span>
+                    </label>
+                    <input
+                      className="input"
+                      id="model-in"
+                      type="number"
+                      min={0}
+                      step="0.0001"
+                      value={formData.input_price}
+                      onChange={(event) =>
+                        setFormData((current) => ({
+                          ...current,
+                          input_price: Number.parseFloat(event.target.value) || 0,
+                        }))
+                      }
+                      placeholder="0.0000"
+                    />
+                    <p className="hint">每 {formData.currency}</p>
+                  </div>
+                  <div className="field">
+                    <label className="label" htmlFor="model-out">
+                      输出价格<span className="req">*</span>
+                    </label>
+                    <input
+                      className="input"
+                      id="model-out"
+                      type="number"
+                      min={0}
+                      step="0.0001"
+                      value={formData.output_price}
+                      onChange={(event) =>
+                        setFormData((current) => ({
+                          ...current,
+                          output_price: Number.parseFloat(event.target.value) || 0,
+                        }))
+                      }
+                      placeholder="0.0000"
+                    />
+                    <p className="hint">每 {formData.currency}</p>
+                  </div>
+                  <div className="field">
+                    <label className="label" htmlFor="model-currency">
+                      计价单位
+                    </label>
+                    <select
+                      className="select"
+                      id="model-currency"
+                      value={formData.currency}
+                      onChange={(event) =>
+                        setFormData((current) => ({ ...current, currency: event.target.value }))
+                      }
+                    >
+                      {CURRENCIES.map((currency) => (
+                        <option key={currency} value={currency}>
+                          {currency}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="option-row">
+                  <span className="setting-copy">
+                    <strong>设为默认模型</strong>
+                    <span>新建 Agent 时优先选择此模型</span>
+                  </span>
+                  <button
+                    className="switch"
+                    type="button"
+                    role="switch"
+                    aria-checked={formData.is_default}
+                    aria-label="设为默认模型"
+                    onClick={() =>
+                      setFormData((current) => ({ ...current, is_default: !current.is_default }))
+                    }
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label>输出价格 ($)</Label>
-                  <Input
-                    type="number" step="0.0001" min="0"
-                    value={formData.output_price}
-                    onChange={(e) => setFormData({ ...formData, output_price: parseFloat(e.target.value) || 0 })}
-                    placeholder="0.0000"
-                  />
-                </div>
               </div>
-              <p className="text-xs text-muted-foreground">
-                价格单位：$ / {formData.currency}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+            </section>
+
+            <div className="form-actions">
+              <button className="btn btn-ghost" type="button" onClick={() => navigate('/models')}>
+                取消
+              </button>
+              <button className="btn btn-primary" type="submit" disabled={saving || !canSave}>
+                {saving ? (
+                  <Loader2 className="icon" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
+                ) : (
+                  <Save className="icon" aria-hidden="true" />
+                )}
+                <span>{saving ? '保存中...' : isEdit ? '保存修改' : '保存模型'}</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <aside className="sticky-side">
+          <Panel title="模型卡片预览" sub="保存后在列表中展示的样式">
+            <div className="role-card is-featured">
+              <div className="role-card-head">
+                <span className="inline">
+                  <span className="cell-avatar">
+                    {(formData.name || '模').charAt(0).toUpperCase()}
+                  </span>
+                  <div>
+                    <strong className="cell-main d-block">{formData.name || '未命名模型'}</strong>
+                    <span className="hint">{formData.model_id || 'model-id'}</span>
+                  </div>
+                </span>
+                <span className="badge badge--teal">可用</span>
+              </div>
+              <p className="mt-12">{formData.description || '模型简介将展示在这里。'}</p>
+              <div className="inline flex-wrap gap-6 mt-8">
+                {formData.capabilities.length === 0 ? (
+                  <span className="hint">未选择能力标签</span>
+                ) : (
+                  formData.capabilities.slice(0, 4).map((capability) => (
+                    <span key={capability} className="chip chip--slate">
+                      {CAPABILITY_LABELS[capability] ?? capability}
+                    </span>
+                  ))
+                )}
+              </div>
+              <dl className="kv-list mt-12">
+                <div className="kv-row">
+                  <dt>供应商</dt>
+                  <dd>{selectedProvider?.name ?? '未选择'}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>上下文</dt>
+                  <dd>{formatContext(formData.context_length)}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>价格</dt>
+                  <dd>
+                    ${formData.input_price} / ${formData.output_price}
+                  </dd>
+                </div>
+                <div className="kv-row">
+                  <dt>默认模型</dt>
+                  <dd>
+                    {formData.is_default ? (
+                      <span className="chip chip--teal">
+                        <Check className="icon" aria-hidden="true" />
+                        是
+                      </span>
+                    ) : (
+                      '否'
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </Panel>
+
+          <Panel title="权限提示">
+            <InfoBanner>
+              创建与编辑模型分别需要 <span className="code">model:create</span> 与{' '}
+              <span className="code">model:update</span> 权限；供应商下拉加载需要{' '}
+              <span className="code">provider:list</span> 权限。
+            </InfoBanner>
+          </Panel>
+        </aside>
       </div>
-    </form>
-  );
+    </>
+  )
 }

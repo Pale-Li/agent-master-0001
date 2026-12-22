@@ -3,11 +3,11 @@ import type { ProviderRead, ModelRead, PageResult } from '../api/model';
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 const mockProviders: ProviderRead[] = [
-  { id: 1, name: 'OpenAI', type: 'openai', status: 'connected', endpoint: 'https://api.openai.com/v1', description: 'OpenAI官方API', model_count: 5 },
-  { id: 2, name: 'Anthropic', type: 'anthropic', status: 'connected', endpoint: 'https://api.anthropic.com', description: 'Anthropic Claude系列', model_count: 3 },
-  { id: 3, name: '阿里云百炼', type: 'aliyun', status: 'disconnected', endpoint: 'https://dashscope.aliyuncs.com', description: '阿里云大模型服务', model_count: 4 },
-  { id: 4, name: 'Azure OpenAI', type: 'azure', status: 'connected', endpoint: 'https://xxx.openai.azure.com', description: 'Azure托管OpenAI', model_count: 2 },
-  { id: 5, name: '本地模型', type: 'local', status: 'disconnected', endpoint: 'http://localhost:11434', description: 'Ollama本地模型', model_count: 1 },
+  { id: 1, name: 'OpenAI', type: 'openai', status: 'connected', endpoint: 'https://api.openai.com/v1', api_key: null, description: 'OpenAI官方API', model_count: 5 },
+  { id: 2, name: 'Anthropic', type: 'anthropic', status: 'connected', endpoint: 'https://api.anthropic.com', api_key: null, description: 'Anthropic Claude系列', model_count: 3 },
+  { id: 3, name: '阿里云百炼', type: 'aliyun', status: 'disconnected', endpoint: 'https://dashscope.aliyuncs.com', api_key: null, description: '阿里云大模型服务', model_count: 4 },
+  { id: 4, name: 'Azure OpenAI', type: 'azure', status: 'connected', endpoint: 'https://xxx.openai.azure.com', api_key: null, description: 'Azure托管OpenAI', model_count: 2 },
+  { id: 5, name: '本地模型', type: 'local', status: 'disconnected', endpoint: 'http://localhost:11434', api_key: null, description: 'Ollama本地模型', model_count: 1 },
 ];
 
 const mockModels: ModelRead[] = [
@@ -41,7 +41,7 @@ export const mockModelService = {
 
   async createProvider(data: any): Promise<ProviderRead> {
     await delay(400);
-    const newP: ProviderRead = { id: mockProviders.length + 1, name: data.name, type: data.type, status: 'disconnected', endpoint: data.endpoint, description: data.description || null, model_count: 0 };
+    const newP: ProviderRead = { id: mockProviders.length + 1, name: data.name, type: data.type, status: 'disconnected', endpoint: data.endpoint, api_key: data.api_key || null, description: data.description || null, model_count: 0 };
     mockProviders.push(newP);
     return newP;
   },
@@ -60,7 +60,7 @@ export const mockModelService = {
     if (idx !== -1) mockProviders.splice(idx, 1);
   },
 
-  async testProviderConnection(id: number): Promise<Record<string, any>> {
+  async testProviderConnection(_id: number): Promise<Record<string, any>> {
     await delay(1000);
     return { success: true, message: '连接成功', latency_ms: 120 };
   },

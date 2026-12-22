@@ -1,418 +1,587 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+  ChevronRight,
+  FileText,
+  Layers,
+  Loader2,
+  Pencil,
+  Search,
+  Trash2,
+  Upload,
+} from 'lucide-react'
+import { PageHeader } from '@/components/dawn/PageHeader'
+import { Panel } from '@/components/dawn/Panel'
+import { EmptyState } from '@/components/dawn/EmptyState'
+import { Modal } from '@/components/dawn/Modal'
+import { InfoBanner } from '@/components/dawn/InfoBanner'
+import { useToast } from '@/components/dawn/Toast'
+import { useAuth } from '@/context/AuthContext'
+import { knowledgeService } from '@/services/knowledge'
+import type { DocumentRead, KnowledgeBaseConfig, KnowledgeBaseRead } from '@/services/knowledge'
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table';
-import { Upload, FileText, Trash2, Eye, RefreshCw, CheckCircle, AlertCircle, Loader2, Save, TestTube } from 'lucide-react';
-import { knowledgeService } from '@/services/knowledge';
-import type { KnowledgeBaseRead, DocumentRead, SegmentRead, KnowledgeBaseConfig } from '@/services/knowledge';
-import Pagination from '@/components/Pagination';
+  StatusBadge,
+  chunkMethodLabel,
+  formatDateTime,
+  retrievalLabel,
+} from './shared'
 
-const PAGE_SIZE = 5;
+const EMBEDDING_OPTIONS = ['text-embedding-3-small', 'text-embedding-3-large', 'text-embedding-ada-002']
+const ACCEPT = '.pdf,.doc,.docx,.md,.txt,.html,.csv,.xls,.xlsx'
 
 export default function KnowledgeDetail() {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const kbId = Number(id);
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { hasPermission } = useAuth()
+  const kbId = Number(id)
 
-  const [kb, setKb] = useState<KnowledgeBaseRead | null>(null);
-  const [documents, setDocuments] = useState<DocumentRead[]>([]);
-  const [docTotal, setDocTotal] = useState(0);
-  const [docPage, setDocPage] = useState(1);
-  const [uploading, setUploading] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [docToDelete, setDocToDelete] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  // 分段抽屉
-  const [segDrawerOpen, setSegDrawerOpen] = useState(false);
-  const [segDoc, setSegDoc] = useState<DocumentRead | null>(null);
-  const [segments, setSegments] = useState<SegmentRead[]>([]);
-  const [segTotal, setSegTotal] = useState(0);
-  const [segPage, setSegPage] = useState(1);
-  const [segLoading, setSegLoading] = useState(false);
+  const [kb, setKb] = useState<KnowledgeBaseRead | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [documents, setDocuments] = useState<DocumentRead[]>([])
+  const [docTotal, setDocTotal] = useState(0)
+  const [uploading, setUploading] = useState(false)
 
-  // 配置编辑
-  const [configForm, setConfigForm] = useState<KnowledgeBaseConfig>({});
-  const [configSaving, setConfigSaving] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false)
+  const [configForm, setConfigForm] = useState<KnowledgeBaseConfig>({})
+  const [configSaving, setConfigSaving] = useState(false)
 
-  useEffect(() => { loadKb(); }, [kbId]);
-  useEffect(() => { loadDocuments(); }, [kbId, docPage]);
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const canUpdate = hasPermission('knowledge:update')
+  const canDelete = hasPermission('knowledge:delete')
+  const canUpload = hasPermission('knowledge:upload')
+  const canTest = hasPermission('knowledge:test')
+
   useEffect(() => {
-    if (segDrawerOpen && segDoc) loadSegments();
-  }, [segDrawerOpen, segDoc, segPage]);
+    if (!Number.isFinite(kbId)) return
+    void loadKb()
+    void loadDocuments()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kbId])
 
-  const loadKb = async () => {
-    try {
-      const data = await knowledgeService.getKnowledgeBase(kbId);
-      setKb(data);
-      setConfigForm({
-        embedding_model: data.embedding_model,
-        chunk_method: data.chunk_method,
-        chunk_size: data.chunk_size,
-        chunk_overlap: data.chunk_overlap,
-        retrieval_strategy: data.retrieval_strategy,
-        top_k: data.top_k,
-        similarity_threshold: data.similarity_threshold,
-      });
-    } catch (e) { console.error(e); }
-  };
+  function applyKb(data: KnowledgeBaseRead) {
+    setKb(data)
+    setConfigForm({
+      embedding_model: data.embedding_model,
+      chunk_method: data.chunk_method,
+      chunk_size: data.chunk_size,
+      chunk_overlap: data.chunk_overlap,
+      retrieval_strategy: data.retrieval_strategy,
+      top_k: data.top_k,
+      similarity_threshold: data.similarity_threshold,
+    })
+  }
 
-  const loadDocuments = async () => {
+  async function loadKb() {
     try {
-      const res = await knowledgeService.getDocuments(kbId, { page: docPage, page_size: PAGE_SIZE });
-      setDocuments(res.items);
-      setDocTotal(res.total);
-    } catch (e) { console.error(e); }
-  };
+      setLoading(true)
+      const data = await knowledgeService.getKnowledgeBase(kbId)
+      applyKb(data)
+    } catch (error) {
+      console.error('加载知识库失败:', error)
+      toast('加载知识库失败', 'warn')
+    } finally {
+      setLoading(false)
+    }
+  }
 
-  const loadSegments = async () => {
-    if (!segDoc) return;
+  async function loadDocuments() {
     try {
-      setSegLoading(true);
-      const res = await knowledgeService.getDocumentSegments(kbId, segDoc.id, { page: segPage, page_size: PAGE_SIZE });
-      setSegments(res.items);
-      setSegTotal(res.total);
-    } catch (e) { console.error(e); }
-    finally { setSegLoading(false); }
-  };
+      const res = await knowledgeService.getDocuments(kbId, { page: 1, page_size: 5 })
+      setDocuments(res.items)
+      setDocTotal(res.total)
+    } catch (error) {
+      console.error('加载文档失败:', error)
+    }
+  }
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files?.length) return;
+  async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
+    const files = event.target.files
+    if (!files || files.length === 0) return
     try {
-      setUploading(true);
+      setUploading(true)
       for (const file of Array.from(files)) {
-        await knowledgeService.uploadDocument(kbId, file);
+        await knowledgeService.uploadDocument(kbId, file)
       }
-      loadDocuments();
-      loadKb();
-    } catch (err) { console.error(err); }
-    finally { setUploading(false); e.target.value = ''; }
-  };
+      toast(`已上传 ${files.length} 个文档`)
+      await Promise.all([loadDocuments(), loadKb()])
+    } catch (error) {
+      console.error('上传文档失败:', error)
+      toast('上传文档失败', 'warn')
+    } finally {
+      setUploading(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
 
-  const handleDelete = async () => {
-    if (!docToDelete) return;
+  function setConfig<K extends keyof KnowledgeBaseConfig>(key: K, value: KnowledgeBaseConfig[K]) {
+    setConfigForm((prev) => ({ ...prev, [key]: value }))
+  }
+
+  async function handleSaveConfig() {
     try {
-      await knowledgeService.deleteDocument(kbId, docToDelete);
-      loadDocuments();
-      loadKb();
-    } catch (e) { console.error(e); }
-    finally { setDeleteDialogOpen(false); setDocToDelete(null); }
-  };
+      setConfigSaving(true)
+      const updated = await knowledgeService.updateKnowledgeBaseConfig(kbId, configForm)
+      applyKb(updated)
+      setConfigOpen(false)
+      toast('知识库配置已更新')
+    } catch (error) {
+      console.error('保存配置失败:', error)
+      toast('保存配置失败', 'warn')
+    } finally {
+      setConfigSaving(false)
+    }
+  }
 
-  const handleRetry = async (docId: number) => {
+  async function handleDelete() {
     try {
-      await knowledgeService.retryDocument(kbId, docId);
-      loadDocuments();
-    } catch (e) { console.error(e); }
-  };
+      setDeleting(true)
+      await knowledgeService.deleteKnowledgeBase(kbId)
+      toast('知识库已删除')
+      navigate('/knowledge')
+    } catch (error) {
+      console.error('删除知识库失败:', error)
+      toast('删除知识库失败', 'warn')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
-  const openSegDrawer = (doc: DocumentRead) => {
-    setSegDoc(doc);
-    setSegPage(1);
-    setSegDrawerOpen(true);
-  };
+  if (loading && !kb) {
+    return (
+      <div className="empty-state">
+        <Loader2 className="icon icon-lg" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
+        <strong>正在加载知识库…</strong>
+      </div>
+    )
+  }
 
-  const handleSaveConfig = async () => {
-    try {
-      setConfigSaving(true);
-      const updated = await knowledgeService.updateKnowledgeBaseConfig(kbId, configForm);
-      setKb(updated);
-      alert('配置已保存');
-    } catch (e) { console.error(e); }
-    finally { setConfigSaving(false); }
-  };
-
-  const setConfig = (key: keyof KnowledgeBaseConfig, value: string | number) =>
-    setConfigForm(prev => ({ ...prev, [key]: value }));
-
-  const statusBadge = (status: string) => {
-    const map: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
-      completed: { label: '已完成', variant: 'default' },
-      processing: { label: '处理中', variant: 'secondary' },
-      failed: { label: '失败', variant: 'destructive' },
-      pending: { label: '等待中', variant: 'outline' },
-      ready: { label: '就绪', variant: 'default' },
-      indexing: { label: '索引中', variant: 'secondary' },
-      empty: { label: '空', variant: 'outline' },
-      error: { label: '错误', variant: 'destructive' },
-    };
-    const cfg = map[status] || { label: status, variant: 'outline' as const };
-    return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
-  };
-
-  if (!kb) return <div className="flex items-center justify-center h-full"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  if (!kb) {
+    return (
+      <EmptyState
+        title="知识库不存在"
+        description="该知识库可能已被删除，或当前账号无权访问。"
+        action={
+          <Link className="btn btn-ghost btn-sm" to="/knowledge">
+            返回知识库列表
+          </Link>
+        }
+      />
+    )
+  }
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b bg-white shrink-0">
-        <div>
-          <h1 className="text-xl font-bold">{kb.name}</h1>
-          <p className="text-xs text-muted-foreground">{kb.description}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => navigate(`/knowledge/${kbId}/test`)}>
-            <TestTube className="h-4 w-4 mr-1" />检索测试
-          </Button>
-          <input id="doc-upload" type="file" multiple accept=".pdf,.docx,.md,.txt,.html,.csv" onChange={handleUpload} className="hidden" />
-          <Button size="sm" disabled={uploading} onClick={() => document.getElementById('doc-upload')?.click()}>
-            {uploading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Upload className="h-4 w-4 mr-1" />}
-            {uploading ? '上传中...' : '上传文档'}
-          </Button>
-        </div>
-      </div>
+    <>
+      <Link className="back-link" to="/knowledge">
+        <span aria-hidden="true">←</span>
+        <span>返回知识库</span>
+      </Link>
+      <PageHeader
+        title={kb.name}
+        sub={
+          <span className="inline">
+            <StatusBadge status={kb.status} /> <span className="muted">{kb.description || '未填写描述'}</span>
+          </span>
+        }
+        actions={
+          <>
+            <Link className="btn btn-ghost" to={`/knowledge/${kbId}/documents`}>
+              <FileText className="icon" aria-hidden="true" />
+              <span>文档管理</span>
+            </Link>
+            {canUpload ? (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept={ACCEPT}
+                  style={{ display: 'none' }}
+                  onChange={(event) => void handleUpload(event)}
+                />
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {uploading ? (
+                    <Loader2 className="icon" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
+                  ) : (
+                    <Upload className="icon" aria-hidden="true" />
+                  )}
+                  <span>{uploading ? '上传中…' : '上传文档'}</span>
+                </button>
+              </>
+            ) : null}
+            {canUpdate ? (
+              <button className="btn btn-ghost" type="button" onClick={() => setConfigOpen(true)}>
+                <Pencil className="icon" aria-hidden="true" />
+                <span>编辑配置</span>
+              </button>
+            ) : null}
+          </>
+        }
+      />
 
-      {/* Tabs */}
-      <div className="flex-1 overflow-hidden flex flex-col">
-        <Tabs defaultValue="documents" className="flex flex-col h-full">
-          <TabsList className="mx-6 mt-4 w-fit shrink-0">
-            <TabsTrigger value="documents">文档管理</TabsTrigger>
-            <TabsTrigger value="overview">概览</TabsTrigger>
-            <TabsTrigger value="config">配置</TabsTrigger>
-          </TabsList>
+      <div className="split-layout">
+        <div className="stack">
+          <Panel title="基本信息">
+            <dl className="kv-list">
+              <div className="kv-row">
+                <dt>知识库名称</dt>
+                <dd>{kb.name}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>描述</dt>
+                <dd>{kb.description || '-'}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>状态</dt>
+                <dd>
+                  <StatusBadge status={kb.status} />
+                </dd>
+              </div>
+              <div className="kv-row">
+                <dt>创建者</dt>
+                <dd>{kb.created_by || '-'}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>创建时间</dt>
+                <dd>{formatDateTime(kb.created_at)}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>最近更新</dt>
+                <dd>{formatDateTime(kb.updated_at)}</dd>
+              </div>
+            </dl>
+          </Panel>
 
-          {/* 文档管理 */}
-          <TabsContent value="documents" className="flex-1 overflow-y-auto px-6 pb-6 mt-4">
-            <Card>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>文件名</TableHead>
-                      <TableHead>类型</TableHead>
-                      <TableHead>大小</TableHead>
-                      <TableHead>分段数</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead>上传时间</TableHead>
-                      <TableHead>操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {documents.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                          <FileText className="h-10 w-10 mx-auto mb-2 opacity-20" />
-                          暂无文档，点击右上角上传
-                        </TableCell>
-                      </TableRow>
-                    ) : documents.map(doc => (
-                      <TableRow key={doc.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <FileText className="h-4 w-4 text-muted-foreground" />
-                            <span className="font-medium">{doc.file_name}</span>
-                          </div>
-                          {doc.error_message && <p className="text-xs text-destructive mt-0.5">{doc.error_message}</p>}
-                        </TableCell>
-                        <TableCell><Badge variant="outline">{doc.file_type.toUpperCase()}</Badge></TableCell>
-                        <TableCell>{doc.file_size || '-'}</TableCell>
-                        <TableCell>{doc.segment_count}</TableCell>
-                        <TableCell>{statusBadge(doc.status)}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleString('zh-CN') : '-'}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="sm" title="查看分段" onClick={() => openSegDrawer(doc)} disabled={doc.status !== 'completed'}>
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            {doc.status === 'failed' && (
-                              <Button variant="ghost" size="sm" title="重试" onClick={() => handleRetry(doc.id)}>
-                                <RefreshCw className="h-4 w-4" />
-                              </Button>
-                            )}
-                            <Button variant="ghost" size="sm" title="删除" onClick={() => { setDocToDelete(doc.id); setDeleteDialogOpen(true); }}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
+          <Panel
+            title="分段与检索配置"
+            sub="影响文档分段与 Agent 检索召回效果"
+            tools={
+              canUpdate ? (
+                <button className="btn btn-ghost btn-sm" type="button" onClick={() => setConfigOpen(true)}>
+                  <Pencil className="icon" aria-hidden="true" />
+                  <span>编辑配置</span>
+                </button>
+              ) : null
+            }
+          >
+            <div className="grid-2">
+              <dl className="kv-list">
+                <div className="kv-row">
+                  <dt>向量模型</dt>
+                  <dd>{kb.embedding_model}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>分段方式</dt>
+                  <dd>{chunkMethodLabel(kb.chunk_method)}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>分段大小</dt>
+                  <dd>{kb.chunk_size} tokens</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>重叠大小</dt>
+                  <dd>{kb.chunk_overlap} tokens</dd>
+                </div>
+              </dl>
+              <dl className="kv-list">
+                <div className="kv-row">
+                  <dt>检索策略</dt>
+                  <dd>{retrievalLabel(kb.retrieval_strategy)}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>Top K</dt>
+                  <dd>{kb.top_k}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>相似度阈值</dt>
+                  <dd>{kb.similarity_threshold}</dd>
+                </div>
+                <div className="kv-row">
+                  <dt>分段数</dt>
+                  <dd>{kb.segment_count}</dd>
+                </div>
+              </dl>
+            </div>
+          </Panel>
+
+          <Panel
+            title="近期文档"
+            sub="知识库内最近上传的文档"
+            tools={
+              <Link className="btn btn-ghost btn-sm" to={`/knowledge/${kbId}/documents`}>
+                查看全部
+              </Link>
+            }
+            flush
+          >
+            {documents.length === 0 ? (
+              <div className="panel-body">
+                <p className="muted">暂无文档，前往文档管理上传。</p>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>文件名</th>
+                      <th>状态</th>
+                      <th>分段数</th>
+                      <th>上传者</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {documents.map((doc) => (
+                      <tr key={doc.id}>
+                        <td>
+                          <Link className="cell-main" to={`/knowledge/${kbId}/documents`}>
+                            {doc.file_name}
+                          </Link>
+                        </td>
+                        <td>
+                          <StatusBadge status={doc.status} />
+                        </td>
+                        <td>{doc.segment_count}</td>
+                        <td>{doc.uploaded_by || '-'}</td>
+                      </tr>
                     ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-            <div className="mt-4">
-              <Pagination page={docPage} total={docTotal} pageSize={PAGE_SIZE} onChange={setDocPage} />
-            </div>
-          </TabsContent>
-
-          {/* 概览 */}
-          <TabsContent value="overview" className="flex-1 overflow-y-auto px-6 pb-6 mt-4 space-y-4">
-            <div className="grid grid-cols-4 gap-4">
-              <Card><CardHeader className="pb-2"><CardTitle className="text-sm">文档数</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{kb.document_count}</div></CardContent></Card>
-              <Card><CardHeader className="pb-2"><CardTitle className="text-sm">分段数</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{kb.segment_count.toLocaleString()}</div></CardContent></Card>
-              <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Embedding 模型</CardTitle></CardHeader><CardContent><div className="text-sm font-medium">{kb.embedding_model}</div></CardContent></Card>
-              <Card><CardHeader className="pb-2"><CardTitle className="text-sm">状态</CardTitle></CardHeader><CardContent>{statusBadge(kb.status)}</CardContent></Card>
-            </div>
-            <Card>
-              <CardHeader><CardTitle>详细信息</CardTitle></CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                {[
-                  ['分段方式', kb.chunk_method === 'fixed' ? '固定长度' : kb.chunk_method === 'sentence' ? '按句子' : '按段落'],
-                  ['分段大小', `${kb.chunk_size} tokens`],
-                  ['重叠大小', `${kb.chunk_overlap} tokens`],
-                  ['检索策略', kb.retrieval_strategy === 'vector' ? '向量检索' : kb.retrieval_strategy === 'fulltext' ? '全文检索' : '混合检索'],
-                  ['Top K', String(kb.top_k)],
-                  ['相似度阈值', String(kb.similarity_threshold)],
-                  ['创建人', kb.created_by || '-'],
-                  ['创建时间', new Date(kb.created_at).toLocaleString('zh-CN')],
-                  ['更新时间', new Date(kb.updated_at).toLocaleString('zh-CN')],
-                ].map(([label, value]) => (
-                  <div key={label} className="flex justify-between py-1 border-b last:border-0">
-                    <span className="text-muted-foreground">{label}</span>
-                    <span>{value}</span>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* 配置 */}
-          <TabsContent value="config" className="flex-1 overflow-hidden mt-4">
-            <div className="grid grid-cols-2 h-full gap-0">
-              <div className="overflow-y-auto px-6 pb-6 space-y-4 border-r">
-                <Card>
-                  <CardHeader className="pb-3"><CardTitle className="text-base">Embedding 模型</CardTitle></CardHeader>
-                  <CardContent>
-                    <div className="space-y-1.5">
-                      <Label>模型</Label>
-                      <Select value={configForm.embedding_model} onValueChange={v => setConfig('embedding_model', v)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="text-embedding-3-small">text-embedding-3-small</SelectItem>
-                          <SelectItem value="text-embedding-3-large">text-embedding-3-large</SelectItem>
-                          <SelectItem value="text-embedding-ada-002">text-embedding-ada-002</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-3"><CardTitle className="text-base">分段策略</CardTitle></CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-1.5">
-                      <Label>分段方式</Label>
-                      <Select value={configForm.chunk_method} onValueChange={v => setConfig('chunk_method', v)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="fixed">固定长度</SelectItem>
-                          <SelectItem value="sentence">按句子</SelectItem>
-                          <SelectItem value="paragraph">按段落</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <Label>分段大小（tokens）</Label>
-                        <Input type="number" min={100} max={2000} value={configForm.chunk_size} onChange={e => setConfig('chunk_size', Number(e.target.value))} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>重叠大小（tokens）</Label>
-                        <Input type="number" min={0} max={500} value={configForm.chunk_overlap} onChange={e => setConfig('chunk_overlap', Number(e.target.value))} />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                  </tbody>
+                </table>
               </div>
-              <div className="overflow-y-auto px-6 pb-6 space-y-4">
-                <Card>
-                  <CardHeader className="pb-3"><CardTitle className="text-base">检索策略</CardTitle></CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-1.5">
-                      <Label>检索方式</Label>
-                      <Select value={configForm.retrieval_strategy} onValueChange={v => setConfig('retrieval_strategy', v)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="vector">向量检索</SelectItem>
-                          <SelectItem value="fulltext">全文检索</SelectItem>
-                          <SelectItem value="hybrid">混合检索</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <Label>Top K</Label>
-                        <Input type="number" min={1} max={20} value={configForm.top_k} onChange={e => setConfig('top_k', Number(e.target.value))} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>相似度阈值</Label>
-                        <Input type="number" min={0} max={1} step={0.05} value={configForm.similarity_threshold} onChange={e => setConfig('similarity_threshold', Number(e.target.value))} />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-                <Button onClick={handleSaveConfig} disabled={configSaving}>
-                  {configSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                  保存配置
-                </Button>
+            )}
+          </Panel>
+        </div>
+
+        <aside className="sticky-side">
+          <Panel title="知识库概况">
+            <div className="mini-metrics grid-2-tight">
+              <div className="mini-metric">
+                <span>文档数</span>
+                <strong>{kb.document_count}</strong>
+              </div>
+              <div className="mini-metric">
+                <span>分段数</span>
+                <strong>{kb.segment_count}</strong>
+              </div>
+              <div className="mini-metric">
+                <span>Top K</span>
+                <strong>{kb.top_k}</strong>
+              </div>
+              <div className="mini-metric">
+                <span>相似度阈值</span>
+                <strong>{kb.similarity_threshold}</strong>
               </div>
             </div>
-          </TabsContent>
-        </Tabs>
+          </Panel>
+
+          <Panel title="快捷入口">
+            <div className="option-list">
+              <Link className="option-row" to={`/knowledge/${kbId}/documents`}>
+                <span className="inline">
+                  <FileText className="icon" aria-hidden="true" /> 文档管理
+                </span>
+                <ChevronRight className="icon icon-sm" aria-hidden="true" />
+              </Link>
+              <Link className="option-row" to={`/knowledge/${kbId}/segments`}>
+                <span className="inline">
+                  <Layers className="icon" aria-hidden="true" /> 分段管理
+                </span>
+                <ChevronRight className="icon icon-sm" aria-hidden="true" />
+              </Link>
+              {canTest ? (
+                <Link className="option-row" to={`/knowledge/${kbId}/test`}>
+                  <span className="inline">
+                    <Search className="icon" aria-hidden="true" /> 检索测试
+                  </span>
+                  <ChevronRight className="icon icon-sm" aria-hidden="true" />
+                </Link>
+              ) : null}
+            </div>
+            {docTotal > 0 ? (
+              <p className="hint mt-14">当前知识库共有 {docTotal} 个文档，最近上传的文档展示在左侧列表。</p>
+            ) : null}
+          </Panel>
+
+          {canDelete ? (
+            <Panel title="危险操作">
+              <p className="hint mb-10">删除知识库会同时移除全部文档与分段，且不可恢复。</p>
+              <button className="btn btn-ghost btn-sm" type="button" onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="icon" aria-hidden="true" />
+                <span>删除知识库</span>
+              </button>
+            </Panel>
+          ) : null}
+        </aside>
       </div>
 
-      {/* 分段预览抽屉 */}
-      <Sheet open={segDrawerOpen} onOpenChange={setSegDrawerOpen}>
-        <SheetContent className="w-[600px] sm:max-w-[600px] flex flex-col">
-          <SheetHeader>
-            <SheetTitle>分段预览 — {segDoc?.file_name}</SheetTitle>
-          </SheetHeader>
-          <div className="flex-1 overflow-y-auto mt-4 space-y-3">
-            {segLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin" />
-              </div>
-            ) : segments.length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">暂无分段数据</p>
-            ) : segments.map(seg => (
-              <Card key={seg.id}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Badge variant="outline">#{seg.position}</Badge>
-                    <span>字数: {seg.word_count}</span>
-                    <span>Token: {seg.token_count}</span>
-                    <span>命中: {seg.hit_count}次</span>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm leading-relaxed">{seg.content}</p>
-                </CardContent>
-              </Card>
-            ))}
+      <Modal
+        open={configOpen}
+        onClose={() => setConfigOpen(false)}
+        title="编辑分段与检索配置"
+        sub="修改后新的检索请求会使用最新配置"
+        wide
+        footer={
+          <>
+            <button className="btn btn-ghost" type="button" onClick={() => setConfigOpen(false)}>
+              取消
+            </button>
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={configSaving}
+              onClick={() => void handleSaveConfig()}
+            >
+              {configSaving ? (
+                <Loader2 className="icon" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
+              ) : null}
+              <span>{configSaving ? '保存中…' : '保存配置'}</span>
+            </button>
+          </>
+        }
+      >
+        <div className="field-row">
+          <div className="field">
+            <label className="label" htmlFor="cfg-embed">
+              向量模型
+            </label>
+            <select
+              className="select"
+              id="cfg-embed"
+              value={configForm.embedding_model ?? ''}
+              onChange={(event) => setConfig('embedding_model', event.target.value)}
+            >
+              {EMBEDDING_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+              {configForm.embedding_model && !EMBEDDING_OPTIONS.includes(configForm.embedding_model) ? (
+                <option value={configForm.embedding_model}>{configForm.embedding_model}</option>
+              ) : null}
+            </select>
           </div>
-          <div className="pt-4 border-t">
-            <Pagination page={segPage} total={segTotal} pageSize={PAGE_SIZE} onChange={p => { setSegPage(p); }} />
+          <div className="field">
+            <label className="label" htmlFor="cfg-chunk">
+              分段方式
+            </label>
+            <select
+              className="select"
+              id="cfg-chunk"
+              value={configForm.chunk_method ?? 'fixed'}
+              onChange={(event) => setConfig('chunk_method', event.target.value)}
+            >
+              <option value="fixed">固定长度 fixed</option>
+              <option value="sentence">按句分段 sentence</option>
+              <option value="paragraph">按段落 paragraph</option>
+            </select>
           </div>
-        </SheetContent>
-      </Sheet>
+        </div>
+        <div className="field-row field-row--3">
+          <div className="field">
+            <label className="label" htmlFor="cfg-size">
+              分段大小
+            </label>
+            <input
+              className="input"
+              id="cfg-size"
+              type="number"
+              min={100}
+              max={2000}
+              value={configForm.chunk_size ?? 500}
+              onChange={(event) => setConfig('chunk_size', Number(event.target.value))}
+            />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="cfg-overlap">
+              重叠大小
+            </label>
+            <input
+              className="input"
+              id="cfg-overlap"
+              type="number"
+              min={0}
+              max={500}
+              value={configForm.chunk_overlap ?? 50}
+              onChange={(event) => setConfig('chunk_overlap', Number(event.target.value))}
+            />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="cfg-strategy">
+              检索策略
+            </label>
+            <select
+              className="select"
+              id="cfg-strategy"
+              value={configForm.retrieval_strategy ?? 'hybrid'}
+              onChange={(event) => setConfig('retrieval_strategy', event.target.value)}
+            >
+              <option value="hybrid">混合检索 hybrid</option>
+              <option value="vector">向量检索 vector</option>
+              <option value="fulltext">全文检索 fulltext</option>
+            </select>
+          </div>
+        </div>
+        <div className="field-row">
+          <div className="field">
+            <label className="label" htmlFor="cfg-topk">
+              Top K
+            </label>
+            <input
+              className="input"
+              id="cfg-topk"
+              type="number"
+              min={1}
+              max={20}
+              value={configForm.top_k ?? 5}
+              onChange={(event) => setConfig('top_k', Number(event.target.value))}
+            />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="cfg-threshold">
+              相似度阈值
+            </label>
+            <input
+              className="input"
+              id="cfg-threshold"
+              type="number"
+              min={0}
+              max={1}
+              step={0.05}
+              value={configForm.similarity_threshold ?? 0.7}
+              onChange={(event) => setConfig('similarity_threshold', Number(event.target.value))}
+            />
+          </div>
+        </div>
+      </Modal>
 
-      {/* 删除确认 */}
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除</AlertDialogTitle>
-            <AlertDialogDescription>确定要删除这个文档吗？此操作不可恢复，文档的所有分段和向量数据都将被删除。</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-red-600 text-white hover:bg-red-700">删除</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
-  );
+      <Modal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title="删除知识库？"
+        sub="删除后不可恢复，请谨慎操作"
+        footer={
+          <>
+            <button className="btn btn-ghost" type="button" onClick={() => setDeleteOpen(false)}>
+              取消
+            </button>
+            <button className="btn btn-warn" type="button" disabled={deleting} onClick={() => void handleDelete()}>
+              {deleting ? '删除中…' : '确认删除'}
+            </button>
+          </>
+        }
+      >
+        <InfoBanner tone="warn">
+          删除知识库会同时删除其下全部文档与分段，且不可恢复。当前目标：<strong>{kb.name}</strong>。
+        </InfoBanner>
+      </Modal>
+    </>
+  )
 }

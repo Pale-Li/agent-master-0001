@@ -1,187 +1,374 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Play } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { toolService } from '@/services/tool';
-import type { ToolRead } from '@/services/tool';
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Copy, Loader2, Pencil, Play, Power, Trash2 } from 'lucide-react'
+import { PageHeader } from '@/components/dawn/PageHeader'
+import { Panel } from '@/components/dawn/Panel'
+import { EmptyState } from '@/components/dawn/EmptyState'
+import { Modal } from '@/components/dawn/Modal'
+import { InfoBanner } from '@/components/dawn/InfoBanner'
+import { useToast } from '@/components/dawn/Toast'
+import { useAuth } from '@/context/AuthContext'
+import { toolService } from '@/services/tool'
+import type { ToolRead } from '@/services/tool'
+import { ToolStatusBadge, percent, toolTypeLabel } from './shared'
+
+interface ToolTestResult {
+  success: boolean
+  output: unknown
+  error: string | null
+  latency_ms: number
+}
 
 export default function ToolDetail() {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const [tool, setTool] = useState<ToolRead | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [testInput, setTestInput] = useState('{}');
-  const [testResult, setTestResult] = useState<{ success: boolean; output: any; error: string | null; latency_ms: number } | null>(null);
-  const [testing, setTesting] = useState(false);
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { hasPermission } = useAuth()
+  const toolId = Number(id)
+
+  const [tool, setTool] = useState<ToolRead | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [toggling, setToggling] = useState(false)
+  const [testInput, setTestInput] = useState('{}')
+  const [testResult, setTestResult] = useState<ToolTestResult | null>(null)
+  const [testing, setTesting] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const canUpdate = hasPermission('tool:update')
+  const canDelete = hasPermission('tool:delete')
+  const canTest = hasPermission('tool:test')
 
   useEffect(() => {
-    if (id) loadTool();
-  }, [id]);
+    if (!Number.isFinite(toolId)) return
+    void loadTool()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId])
 
-  const loadTool = async () => {
+  async function loadTool() {
     try {
-      setLoading(true);
-      const data = await toolService.getTool(Number(id));
-      setTool(data);
+      setLoading(true)
+      const data = await toolService.getTool(toolId)
+      setTool(data)
     } catch (error) {
-      console.error('加载工具失败:', error);
+      console.error('加载工具失败:', error)
+      toast('加载工具失败', 'warn')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
-
-  const handleTest = async () => {
-    try {
-      setTesting(true);
-      let input: Record<string, any> = {};
-      try { input = JSON.parse(testInput); } catch { alert('输入参数不是合法的JSON'); return; }
-      const result = await toolService.testTool(Number(id), input);
-      setTestResult(result);
-    } catch (error) {
-      console.error('测试失败:', error);
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  if (loading || !tool) {
-    return <div className="p-6">加载中...</div>;
   }
 
-  const statusVariant = tool.status === 'enabled' ? 'default' : 'secondary';
+  async function handleToggle() {
+    if (!tool) return
+    try {
+      setToggling(true)
+      if (tool.status === 'enabled') {
+        await toolService.disableTool(tool.id)
+        toast(`已禁用工具 ${tool.name}`)
+      } else {
+        await toolService.enableTool(tool.id)
+        toast(`已启用工具 ${tool.name}`)
+      }
+      await loadTool()
+    } catch (error) {
+      console.error('切换工具状态失败:', error)
+      toast('切换工具状态失败', 'warn')
+    } finally {
+      setToggling(false)
+    }
+  }
+
+  async function handleTest() {
+    let input: Record<string, unknown>
+    try {
+      const parsed = JSON.parse(testInput || '{}')
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        toast('输入参数必须为 JSON 对象', 'warn')
+        return
+      }
+      input = parsed as Record<string, unknown>
+    } catch (error) {
+      console.error('输入参数解析失败:', error)
+      toast('输入参数不是合法的 JSON', 'warn')
+      return
+    }
+    try {
+      setTesting(true)
+      const result = await toolService.testTool(toolId, input)
+      setTestResult(result)
+      toast(result.success ? '工具测试成功' : '工具测试失败', result.success ? 'success' : 'warn')
+    } catch (error) {
+      console.error('工具测试失败:', error)
+      toast('工具测试失败', 'warn')
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  async function handleDelete() {
+    try {
+      setDeleting(true)
+      await toolService.deleteTool(toolId)
+      toast('工具已删除')
+      navigate('/tools')
+    } catch (error) {
+      console.error('删除工具失败:', error)
+      toast('删除工具失败', 'warn')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  async function handleCopy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast('已复制到剪贴板')
+    } catch (error) {
+      console.error('复制失败:', error)
+      toast('复制失败，请手动选择复制', 'warn')
+    }
+  }
+
+  if (loading && !tool) {
+    return (
+      <div className="empty-state">
+        <Loader2 className="icon icon-lg" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
+        <strong>正在加载工具…</strong>
+      </div>
+    )
+  }
+
+  if (!tool) {
+    return (
+      <EmptyState
+        title="工具不存在"
+        description="该工具可能已被删除，或当前账号无权访问。"
+        action={
+          <Link className="btn btn-ghost btn-sm" to="/tools">
+            返回工具管理
+          </Link>
+        }
+      />
+    )
+  }
+
+  const configText = tool.config ? JSON.stringify(tool.config, null, 2) : ''
+  const functionText = tool.function_definition ? JSON.stringify(tool.function_definition, null, 2) : ''
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/tools')}>
-            <ArrowLeft className="h-4 w-4 mr-2" />返回
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold">{tool.name}</h1>
-            <p className="text-muted-foreground">{tool.description}</p>
-            <div className="flex gap-2 mt-2">
-              <Badge variant={statusVariant}>{tool.status === 'enabled' ? '启用' : '停用'}</Badge>
-              <Badge variant="outline">{tool.type}</Badge>
-            </div>
-          </div>
-        </div>
-        <Button variant="outline" onClick={() => navigate(`/tools/${id}/edit`)}>编辑</Button>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm font-medium">7日调用量</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{tool.call_count_7d.toLocaleString()}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm font-medium">成功率</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{(tool.success_rate * 100).toFixed(1)}%</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm font-medium">平均延迟</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{tool.avg_latency.toFixed(0)}ms</div></CardContent>
-        </Card>
-      </div>
-
-      <Tabs defaultValue="details">
-        <TabsList>
-          <TabsTrigger value="details">详情</TabsTrigger>
-          <TabsTrigger value="test">测试</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="details" className="space-y-4">
-          <Card>
-            <CardHeader><CardTitle>基本信息</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">工具类型</span>
-                <span>{tool.type}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">状态</span>
-                <Badge variant={statusVariant}>{tool.status === 'enabled' ? '启用' : '停用'}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">创建人</span>
-                <span>{tool.created_by ?? '-'}</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {tool.function_definition && (
-            <Card>
-              <CardHeader><CardTitle>Function Definition</CardTitle></CardHeader>
-              <CardContent>
-                <pre className="text-sm bg-muted p-4 rounded-lg overflow-auto">
-                  {JSON.stringify(tool.function_definition, null, 2)}
-                </pre>
-              </CardContent>
-            </Card>
-          )}
-
-          {tool.config && (
-            <Card>
-              <CardHeader><CardTitle>配置信息</CardTitle></CardHeader>
-              <CardContent>
-                <pre className="text-sm bg-muted p-4 rounded-lg overflow-auto">
-                  {JSON.stringify(tool.config, null, 2)}
-                </pre>
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
-
-        <TabsContent value="test" className="space-y-4">
-          <Card>
-            <CardHeader><CardTitle>参数输入 (JSON)</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>输入参数</Label>
-                <Textarea
-                  value={testInput}
-                  onChange={(e) => setTestInput(e.target.value)}
-                  className="font-mono text-sm min-h-[120px]"
-                  placeholder='{"param1": "value1"}'
-                />
-              </div>
-              <Button className="w-full" onClick={handleTest} disabled={testing}>
-                <Play className="h-4 w-4 mr-2" />
-                {testing ? '执行中...' : '执行测试'}
-              </Button>
-            </CardContent>
-          </Card>
-
-          {testResult && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  测试结果
-                  <Badge variant={testResult.success ? 'default' : 'destructive'}>
-                    {testResult.success ? '成功' : '失败'}
-                  </Badge>
-                  <span className="text-sm font-normal text-muted-foreground">{testResult.latency_ms}ms</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {testResult.error ? (
-                  <div className="text-destructive text-sm">{testResult.error}</div>
+    <>
+      <Link className="back-link" to="/tools">
+        <span aria-hidden="true">←</span>
+        <span>返回工具管理</span>
+      </Link>
+      <PageHeader
+        title={tool.name}
+        sub={
+          <span className="inline">
+            <ToolStatusBadge status={tool.status} />{' '}
+            <span className="muted">{tool.description || '未填写描述'}</span>
+          </span>
+        }
+        actions={
+          <>
+            {canUpdate ? (
+              <Link className="btn btn-ghost" to={`/tools/${tool.id}/edit`}>
+                <Pencil className="icon" aria-hidden="true" />
+                <span>编辑工具</span>
+              </Link>
+            ) : null}
+            {canUpdate ? (
+              <button className="btn btn-quiet" type="button" disabled={toggling} onClick={() => void handleToggle()}>
+                {toggling ? (
+                  <Loader2 className="icon" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
                 ) : (
-                  <pre className="text-sm bg-muted p-4 rounded-lg overflow-auto">
-                    {JSON.stringify(testResult.output, null, 2)}
-                  </pre>
+                  <Power className="icon" aria-hidden="true" />
                 )}
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
+                <span>{tool.status === 'enabled' ? '禁用' : '启用'}</span>
+              </button>
+            ) : null}
+            {canDelete ? (
+              <button className="btn btn-ghost" type="button" onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="icon" aria-hidden="true" />
+                <span>删除</span>
+              </button>
+            ) : null}
+          </>
+        }
+      />
+
+      <div className="split-layout">
+        <div className="stack">
+          <Panel title="基本信息">
+            <dl className="kv-list">
+              <div className="kv-row">
+                <dt>工具名称</dt>
+                <dd>{tool.name}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>工具类型</dt>
+                <dd>{toolTypeLabel(tool.type)}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>状态</dt>
+                <dd>
+                  <ToolStatusBadge status={tool.status} />
+                </dd>
+              </div>
+              <div className="kv-row">
+                <dt>创建者</dt>
+                <dd>{tool.created_by || '-'}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>描述</dt>
+                <dd>{tool.description || '-'}</dd>
+              </div>
+            </dl>
+          </Panel>
+
+          <Panel
+            title="工具配置"
+            sub="HTTP API / 自定义函数请求配置"
+            tools={
+              configText ? (
+                <button
+                  className="icon-btn"
+                  type="button"
+                  title="复制配置"
+                  onClick={() => void handleCopy(configText)}
+                >
+                  <Copy className="icon" aria-hidden="true" />
+                </button>
+              ) : null
+            }
+          >
+            {configText ? (
+              <div className="code-block">{configText}</div>
+            ) : (
+              <p className="muted">该工具未配置 config。</p>
+            )}
+          </Panel>
+
+          <Panel
+            title="Function Calling 定义"
+            sub="OpenAI Function Calling 格式"
+            tools={
+              functionText ? (
+                <button
+                  className="icon-btn"
+                  type="button"
+                  title="复制函数定义"
+                  onClick={() => void handleCopy(functionText)}
+                >
+                  <Copy className="icon" aria-hidden="true" />
+                </button>
+              ) : null
+            }
+          >
+            {functionText ? (
+              <div className="code-block">{functionText}</div>
+            ) : (
+              <p className="muted">该工具未配置 function_definition。</p>
+            )}
+          </Panel>
+        </div>
+
+        <aside className="sticky-side">
+          <Panel title="运行统计" sub="近 7 天">
+            <div className="mini-metrics grid-3-tight">
+              <div className="mini-metric">
+                <span>调用次数</span>
+                <strong>{tool.call_count_7d.toLocaleString()}</strong>
+              </div>
+              <div className="mini-metric">
+                <span>成功率</span>
+                <strong>{percent(tool.success_rate)}</strong>
+              </div>
+              <div className="mini-metric">
+                <span>平均延迟</span>
+                <strong>{tool.avg_latency.toFixed(0)}ms</strong>
+              </div>
+            </div>
+          </Panel>
+
+          <Panel title="测试工具" sub="传入参数查看真实执行结果">
+            <div className="field">
+              <label className="label" htmlFor="tool-test-input">
+                输入参数（JSON）
+              </label>
+              <textarea
+                className="textarea mono"
+                id="tool-test-input"
+                rows={4}
+                value={testInput}
+                onChange={(event) => setTestInput(event.target.value)}
+              />
+            </div>
+            <div className="mt-10">
+              <button
+                className="btn btn-primary btn-sm"
+                type="button"
+                disabled={testing || !canTest}
+                onClick={() => void handleTest()}
+              >
+                {testing ? (
+                  <Loader2 className="icon" style={{ animation: 'spin 0.9s linear infinite' }} aria-hidden="true" />
+                ) : (
+                  <Play className="icon" aria-hidden="true" />
+                )}
+                <span>{testing ? '执行中…' : '运行测试'}</span>
+              </button>
+            </div>
+            {!canTest ? (
+              <div className="mt-12">
+                <InfoBanner tone="warn">当前账号没有 tool:test 权限，无法执行工具测试。</InfoBanner>
+              </div>
+            ) : null}
+            {testResult ? (
+              <div className="result-card mt-12">
+                <div className="result-head">
+                  <span className={testResult.success ? 'badge badge--teal' : 'badge badge--amber'}>
+                    {testResult.success ? '执行成功' : '执行失败'}
+                  </span>
+                  <span className="hint">耗时 {testResult.latency_ms} ms</span>
+                </div>
+                {testResult.error ? (
+                  <p className="segment-content">{testResult.error}</p>
+                ) : (
+                  <div className="code-block">{JSON.stringify(testResult.output, null, 2)}</div>
+                )}
+              </div>
+            ) : null}
+          </Panel>
+
+          {canDelete ? (
+            <Panel title="引用关系">
+              <InfoBanner tone="warn">删除工具会影响已绑定该工具的 Agent 配置，请先确认引用关系。</InfoBanner>
+            </Panel>
+          ) : null}
+        </aside>
+      </div>
+
+      <Modal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title="删除工具？"
+        sub="删除后不可恢复，请谨慎操作"
+        footer={
+          <>
+            <button className="btn btn-ghost" type="button" onClick={() => setDeleteOpen(false)}>
+              取消
+            </button>
+            <button className="btn btn-warn" type="button" disabled={deleting} onClick={() => void handleDelete()}>
+              {deleting ? '删除中…' : '确认删除'}
+            </button>
+          </>
+        }
+      >
+        <InfoBanner tone="warn">
+          删除工具后，Agent 配置中对该工具的逻辑引用将失效。当前目标：<strong>{tool.name}</strong>。
+        </InfoBanner>
+      </Modal>
+    </>
+  )
 }
